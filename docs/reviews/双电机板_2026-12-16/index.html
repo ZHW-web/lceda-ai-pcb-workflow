@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>复盘报告｜双路 520 电机驱动板 · 约 5 小时全流程错误记录</title>
+<style>
+  :root{
+    --bg:#f3f5f9; --card:#ffffff; --ink:#1b2230; --muted:#5b6678; --line:#e3e8f0;
+    --blue:#2f5bea; --blue-soft:#eaf0ff; --green:#0e8a5f; --green-soft:#e6f6ef;
+    --orange:#b45309; --orange-soft:#fff4e0; --red:#c0392b; --red-soft:#fdecea;
+    --purple:#6d4bd1; --purple-soft:#f0ebff; --radius:14px;
+    --mono:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+    --sans:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.75;font-size:15px}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* Hero */
+  .hero{background:linear-gradient(135deg,#18213a 0%,#24345e 55%,#2f4a86 100%);color:#fff;padding:44px 24px 38px}
+  .hero-in{max-width:1140px;margin:0 auto}
+  .kicker{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#9db6ff;font-weight:700}
+  h1{margin:10px 0 12px;font-size:30px;line-height:1.35;font-weight:800}
+  .hero p{margin:0;color:#cfdaf5;max-width:860px;font-size:15px}
+  .meta{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px}
+  .meta span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:5px 12px;border-radius:999px;font-size:12.5px;color:#e8eeff}
+
+  /* Layout */
+  .wrap{max-width:1140px;margin:0 auto;padding:26px 24px 70px}
+  .layout{display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:start}
+  nav.toc{position:sticky;top:18px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 12px;box-shadow:0 4px 18px rgba(20,30,60,.05)}
+  nav.toc h4{margin:2px 6px 10px;font-size:12px;letter-spacing:.12em;color:var(--muted)}
+  nav.toc a{display:block;padding:6px 8px;border-radius:8px;font-size:13px;color:#364154}
+  nav.toc a:hover{background:var(--blue-soft);text-decoration:none;color:var(--blue)}
+  nav.toc .l2{padding-left:18px;font-size:12.5px;color:var(--muted)}
+  main{min-width:0}
+
+  /* Section & cards */
+  section{margin-bottom:34px}
+  h2{font-size:21px;margin:0 0 14px;padding-left:12px;border-left:5px solid var(--blue);line-height:1.3}
+  h3{font-size:16.5px;margin:22px 0 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:0 4px 18px rgba(20,30,60,.04)}
+  .grid{display:grid;gap:14px}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+  .stat b{display:block;font-size:24px;line-height:1.2;color:var(--blue)}
+  .stat span{font-size:12.5px;color:var(--muted)}
+  .fig{margin:0}
+  .fig img{width:100%;display:block;border-radius:10px;border:1px solid var(--line);background:#0e1320}
+  .fig figcaption{font-size:12.5px;color:var(--muted);margin-top:7px}
+  .note{background:var(--blue-soft);border-left:4px solid var(--blue);padding:11px 14px;border-radius:0 10px 10px 0;font-size:13.5px;color:#24365f;margin:12px 0}
+  .warn{background:var(--orange-soft);border-left:4px solid var(--orange);padding:11px 14px;border-radius:0 10px 10px 0;font-size:13.5px;color:#6b3d07;margin:12px 0}
+
+  /* Tags */
+  .tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;vertical-align:2px;margin-right:8px;white-space:nowrap}
+  .t-crit{background:var(--red-soft);color:var(--red)}
+  .t-rework{background:var(--orange-soft);color:var(--orange)}
+  .t-waste{background:var(--purple-soft);color:var(--purple)}
+  .t-comm{background:var(--green-soft);color:var(--green)}
+  .t-fix{background:var(--blue-soft);color:var(--blue)}
+
+  /* Bug cards */
+  .bug{background:var(--card);border:1px solid var(--line);border-left:5px solid #c7d2e5;border-radius:12px;padding:14px 16px;margin-bottom:12px;box-shadow:0 3px 12px rgba(20,30,60,.035)}
+  .bug.crit{border-left-color:var(--red)}
+  .bug.rework{border-left-color:var(--orange)}
+  .bug.waste{border-left-color:var(--purple)}
+  .bug.comm{border-left-color:var(--green)}
+  .bug h4{margin:0 0 6px;font-size:15.5px;line-height:1.45}
+  .bug .id{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:6px}
+  .bug p{margin:4px 0;font-size:13.8px}
+  .bug .lab{font-weight:700;color:#33405a}
+  .bug code,.card code,p code,li code{font-family:var(--mono);font-size:12.5px;background:#f0f3f9;border:1px solid #e2e8f2;border-radius:5px;padding:1px 5px;word-break:break-all}
+  pre{background:#131a2b;color:#dbe6ff;border-radius:10px;padding:12px 14px;overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.65;margin:8px 0}
+  pre .c{color:#7f93bd}
+
+  /* Table */
+  table{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--card);border-radius:10px;overflow:hidden}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f0f4fb;font-weight:700;color:#2a3650}
+  td code{white-space:nowrap}
+
+  /* Bars */
+  .bars{display:grid;gap:10px;margin-top:6px}
+  .bar-row{display:grid;grid-template-columns:230px 1fr 64px;gap:10px;align-items:center;font-size:13px}
+  .bar{height:16px;background:#e9edf5;border-radius:999px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#2f5bea,#6d8bff)}
+  .bar-row .v{text-align:right;color:var(--muted);font-family:var(--mono);font-size:12px}
+
+  /* Timeline */
+  .tl{position:relative;margin:8px 0 0;padding-left:22px;border-left:2px solid #cfd9ec}
+  .tl-item{position:relative;padding:0 0 16px 6px}
+  .tl-item:before{content:"";position:absolute;left:-29px;top:7px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--blue)}
+  .tl-time{font-family:var(--mono);font-size:12px;color:var(--blue);font-weight:700}
+  .tl-item b{display:block;font-size:14.5px;margin:2px 0}
+  .tl-item p{margin:0;font-size:13.3px;color:var(--muted)}
+
+  /* Checklist */
+  .chk{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+  .chk li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 13px;font-size:13.6px;display:flex;gap:10px;align-items:flex-start}
+  .chk li:before{content:"✓";flex:none;width:20px;height:20px;border-radius:50%;background:var(--green-soft);color:var(--green);font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:3px}
+
+  footer{border-top:1px solid var(--line);margin-top:36px;padding-top:16px;font-size:12.5px;color:var(--muted)}
+  @media (max-width:920px){
+    .layout{grid-template-columns:1fr}
+    nav.toc{position:static;display:flex;flex-wrap:wrap;gap:4px}
+    nav.toc h4{width:100%}
+    nav.toc .l2{display:none}
+    .g4{grid-template-columns:repeat(2,1fr)}
+    .g3,.g2{grid-template-columns:1fr}
+    .bar-row{grid-template-columns:150px 1fr 54px}
+    h1{font-size:24px}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="kicker">Post-mortem · LCEDA Pro Full Flow</div>
+    <h1>双路 520 编码器电机驱动板<br>约 5 小时全流程复盘：30 条真实错误</h1>
+    <p>从原理图布局（v3→v5）、4 层板 A* 布线、连接器靠边朝外重布、API 回写与铺铜 DRC 闭环，到顶层丝印引脚标注、M3 安装孔 + Ø6 禁布、R2 圆角板框、Gerber/BOM/坐标导出。下面把每一步踩过的坑按「现象 → 根因 → 修复 → 证据/教训」完整记录下来，并沉淀为可复用的 Skill。</p>
+    <div class="meta">
+      <span>日期：2026-12-16</span>
+      <span>工程：嘉立创EDA专业版「开发板」</span>
+      <span>板：4 层 100×100 mm · 114 器件</span>
+      <span>最终：DRC 0 · 飞线 0</span>
+      <span>沉淀：lceda-pcb-fullflow Skill</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+<nav class="toc">
+  <h4>目录</h4>
+  <a href="#overview">1. 最终结果概览</a>
+  <a href="#timeline">2. 时间线（时间去哪了）</a>
+  <a href="#bugs">3. 30 条错误全记录</a>
+  <a class="l2" href="#g-a">A. 环境 / CLI / 交互（6）</a>
+  <a class="l2" href="#g-b">B. 原理图 / 桥接（2）</a>
+  <a class="l2" href="#g-c">C. 几何 / 坐标系（3）</a>
+  <a class="l2" href="#g-d">D. 布线算法（6）</a>
+  <a class="l2" href="#g-e">E. 回写 / 铺铜 / DRC（5）</a>
+  <a class="l2" href="#g-f">F. 丝印 / 机械（5）</a>
+  <a class="l2" href="#g-g">G. 导出 / 交付（3）</a>
+  <a href="#deep">4. 最贵的 4 个错误深挖</a>
+  <a href="#runbook">5. 正确流程与门禁</a>
+  <a href="#assets">6. 沉淀的资产</a>
+</nav>
+
+<main>
+
+<!-- ============ 1. OVERVIEW ============ -->
+<section id="overview">
+  <h2>1. 最终结果概览</h2>
+  <div class="grid g4" style="margin-bottom:16px">
+    <div class="stat"><b>1371</b><span>走线（推送 1431，共线合并）</span></div>
+    <div class="stat"><b>270</b><span>过孔</span></div>
+    <div class="stat"><b>4 / 4</b><span>铺铜 / 禁布区</span></div>
+    <div class="stat"><b>0 / 0</b><span>DRC 错误 / 飞线</span></div>
+  </div>
+  <div class="grid g2">
+    <figure class="fig">
+      <img src="assets/final_board.png" alt="最终整板截图">
+      <figcaption>最终整板：四角 R2 mm 圆角、4 个 M3 安装孔（顶部两角 + 底部内收）、J1/J2 贴左板边朝左、J3 贴下板边朝下。</figcaption>
+    </figure>
+    <figure class="fig">
+      <img src="assets/silk_j12c.png" alt="J1 J2 丝印标注">
+      <figcaption>J1 / J2 引脚丝印：<code>1 +12V</code>、<code>2 GND</code>、<code>3 GND</code>；J2 位号已从板外移回板内。</figcaption>
+    </figure>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <figure class="fig">
+      <img src="assets/silk_j3c.png" alt="J3 丝印图例">
+      <figcaption>J3 Type-C 下伸，右侧五行竖排图例：VBUS / GND / D+ / D- / CC1·CC2 对应焊盘号。</figcaption>
+    </figure>
+    <figure class="fig">
+      <img src="assets/mh3_keepout.png" alt="M3 孔禁布圈">
+      <figcaption>MH3 放大：Ø3.2 mm 非金属化孔 + Ø6 mm 禁布圈，铺铜按禁布区退让形成无铜环。</figcaption>
+    </figure>
+  </div>
+  <div class="note">
+    <b>最终回执（EDA 实机回读）：</b>
+    <code>lines:1371, vias:270, pours:4(重建后2块主铺铜+顶底GND), fills:0, comps:114</code>；
+    <code>pcb_Drc.check → []</code>（全部 0）；<code>getRatlines → tot:0</code>。
+    Gerber <code>393,797 B</code>（17 个文件），<code>GKO</code> 首点 <code>X200000Y0D02</code> = 2.000 mm 圆角，<code>NPTH</code> 含 4 个 Ø3.2004 mm 孔。
+  </div>
+</section>
+
+<!-- ============ 2. TIMELINE ============ -->
+<section id="timeline">
+  <h2>2. 时间线：约 5 小时花在哪</h2>
+  <div class="card">
+    <div class="tl">
+      <div class="tl-item">
+        <span class="tl-time">~15:50 – 17:10 · 原理图</span>
+        <b>原理图 v3 → v5：模块化布局 + 逐脚网表校验</b>
+        <p>A3 图幅 14 个模块框（电源/主控/TB6612/编码器/蓝牙/MPU6050…），数据驱动 layout*.py + engine.py 自动连线；编码器/蓝牙/MPU 脚序三次改版；用 EDA 网表逐脚比对 0 错（114 器件 / 371 引脚）。此阶段多次"用户澄清脚序 → 重排 → 重新生成"。</p>
+      </div>
+      <div class="tl-item">
+        <span class="tl-time">17:10 – 19:35 · PCB 布局与首次布线</span>
+        <b>4 层板堆叠、150+ 器件摆位、自研 A* 布线器调试</b>
+        <p>导出几何 <code>pcb_geom2.out</code>，5 mil 栅格双层布线；线宽表、换层代价、过孔参数；解决细间距/堵死/悬空；<code>route_result_final3</code> = 1389 段 / 260 过孔 / 0 fails。首次回写 EDA 后 DRC Connection Error 181 + 飞线 121（过孔缺参），后修复。</p>
+      </div>
+      <div class="tl-item">
+        <span class="tl-time">19:35 – 19:59 · 用户反馈返工</span>
+        <b>连接器靠边朝外：J1/J2 左板边、J3 下板边 + 重布</b>
+        <p>用户指出 J1/J2/J3 应贴板边、开口朝外。改 <code>modify_geom.py</code> 时踩到 <b>POLYGON 焊盘膨胀 bug</b>（J3 四大焊盘变成 3000+ mil 巨块，14 条布线全 FAIL）；修正后重布 v8 = 1431 段 / 270 过孔 / 0 fails，双校验全 0。</p>
+      </div>
+      <div class="tl-item">
+        <span class="tl-time">19:59 – 20:30 · 回写 / 铺铜 / 丝印</span>
+        <b>清线循环、分批推送、铺铜重建、DRC 清零、顶层丝印</b>
+        <p>发现 delete 清不干净（1344→496→0）；<code>rebuildCopperRegion</code> 异步生效、等待后 DRC 从 52 条 Clearance Error 归 0；加 J1/J2/J3 引脚丝印与竖排图例，移动压线的 <code>1 +12V</code> 与板外位号 J2。</p>
+      </div>
+      <div class="tl-item">
+        <span class="tl-time">20:30 – 21:06 · 机械与导出</span>
+        <b>M3 安装孔 ×4、Ø6 禁布区、R2 圆角、重导 Gerber/BOM/坐标</b>
+        <p>用户截图只有空白板边 → 计算候选 + 出方案图 + 选项确认 → 建孔 → 发现默认只避孔壁 → 补 4 个 Region 重建铺铜 → 改圆角板框 → 重新导出并核验 NPTH/GKO/坐标表。</p>
+      </div>
+    </div>
+  </div>
+
+  <h3>时间分布（估算）</h3>
+  <div class="card">
+    <div class="bars">
+      <div class="bar-row"><span>原理图布局 / 脚序迭代 / 网表</span><div class="bar"><i style="width:82%"></i></div><span class="v">~90 min</span></div>
+      <div class="bar-row"><span>PCB 布局 / 布线器调试 / 首次回写</span><div class="bar"><i style="width:82%"></i></div><span class="v">~90 min</span></div>
+      <div class="bar-row"><span>连接器摆位 + 几何 bug + 重布</span><div class="bar"><i style="width:36%"></i></div><span class="v">~40 min</span></div>
+      <div class="bar-row"><span>清线 / 推送 / 铺铜 / DRC 闭环</span><div class="bar"><i style="width:36%"></i></div><span class="v">~40 min</span></div>
+      <div class="bar-row"><span>丝印引脚标注</span><div class="bar"><i style="width:27%"></i></div><span class="v">~30 min</span></div>
+      <div class="bar-row"><span>M3 孔 / 禁布 / R2 圆角</span><div class="bar"><i style="width:23%"></i></div><span class="v">~25 min</span></div>
+      <div class="bar-row"><span>导出与核验</span><div class="bar"><i style="width:14%"></i></div><span class="v">~15 min</span></div>
+    </div>
+    <p style="margin:12px 0 0;font-size:13px;color:var(--muted)">约 330 分钟。其中约 <b>100+ 分钟</b> 属于本可避免的返工（API 靠试、基线被覆盖、焊盘几何 bug、铺铜误判、旧导出）。</p>
+  </div>
+</section>
+
+<!-- ============ 3. BUGS ============ -->
+<section id="bugs">
+  <h2>3. 30 条错误全记录</h2>
+  <p style="font-size:13.6px;color:var(--muted);margin-top:-4px">标签说明：<span class="tag t-crit">致命</span>导致整轮失败或返工；
+  <span class="tag t-rework">返工</span>造成一轮额外工作；<span class="tag t-waste">耗时</span>纯粹浪费时间的试错；<span class="tag t-comm">沟通</span>协作/输入不足类。</p>
+
+  <!-- A -->
+  <h3 id="g-a">A. 环境 / CLI / 交互（P-01 ~ P-06）</h3>
+
+  <div class="bug crit">
+    <h4><span class="id">P-01</span><span class="tag t-crit">致命</span><code>--timeout</code> 单位误写，任务秒级超时</h4>
+    <p><span class="lab">现象：</span>调用 <code>lceda-pro invoke ... --timeout 60</code> 立刻返回 <code>REQUEST_TIMEOUT</code>。</p>
+    <p><span class="lab">根因：</span>该参数单位是<b>毫秒</b>，60 = 60 ms，连一次 IPC 握手都不够。</p>
+    <p><span class="lab">修复：</span>统一写 <code>--timeout 180000</code>（3 分钟）；长导出同样留足。</p>
+    <p><span class="lab">教训：</span>CLI 参数单位不要凭直觉；第一次用先测一个空脚本。</p>
+  </div>
+
+  <div class="bug waste">
+    <h4><span class="id">P-02</span><span class="tag t-waste">耗时</span>截图 <code>--out</code> 用 bash 变量拼接，文件写到 <code>/tmp</code> 找不到</h4>
+    <p><span class="lab">现象：</span><code>sight.py shot --out "$W/x.png"</code> 返回成功，本地目录没有文件。</p>
+    <p><span class="lab">根因：</span>路径经多层变量拼接/转义后未按预期展开。</p>
+    <p><span class="lab">修复：</span>直接传明文字符串绝对路径（正斜杠）+ <code>--from-screen</code>；截图后立刻 <code>ls</code> 校验。</p>
+    <p><span class="lab">教训：</span>关键产出路径不要经变量中转；工具返回成功 ≠ 文件落在你要的位置。</p>
+  </div>
+
+  <div class="bug rework">
+    <h4><span class="id">P-03</span><span class="tag t-rework">返工</span>截图拿到旧画面 / 窗口最小化报错</h4>
+    <p><span class="lab">现象：</span>截出来还是加丝印前的画面；或报窗口 minimized。<code>PrintWindow</code> 抓到旧缓冲。</p>
+    <p><span class="lab">根因：</span>EDA 画布重绘延迟；<code>activate</code> 之前窗口处于最小化。</p>
+    <p><span class="lab">修复：</span>先 <code>lceda-pro activate</code> → 视图操作后 sleep ~1 s → <code>sight.py shot ... --from-screen</code>。</p>
+    <p><span class="lab">教训：</span>截图只是"外观佐证"，结论以 API 回读和导出文件为准。</p>
+  </div>
+
+  <div class="bug waste">
+    <h4><span class="id">P-04</span><span class="tag t-waste">耗时</span><code>zoomToRegion</code> 无效、<code>zoomTo</code> 坐标要 ×100</h4>
+    <p><span class="lab">现象：</span>连续几次截到空白/错位画面：<code>zoomToRegion</code> 不改变视图；<code>zoomTo(350,860,6.4)</code> 飞到别处。</p>
+    <p><span class="lab">根因：</span>实测 <code>zoomTo(x, y, scale, tabId)</code> 的 x,y 是<b>数据坐标×100</b>，scale≈显示百分比×100（6.4≈638%）；<code>zoomToRegion</code> 无效。</p>
+    <p><span class="lab">修复：</span><code>zoomTo(350*100, 860*100, 6.4, tabId)</code>；tabId 从 <code>getSplitScreenTree()</code> 取；异常时 <code>zoomToBoardOutline()</code> 复位。</p>
+    <p><span class="lab">教训：</span>视图类 API 先用一块已知区域小步试探，确认坐标口径再批量截图。</p>
+  </div>
+
+  <div class="bug rework">
+    <h4><span class="id">P-05</span><span class="tag t-rework">返工</span>只查 <code>Object.keys(eda)</code>，误判导出 API 不存在</h4>
+    <p><span class="lab">现象：</span><code>pcb_ManufactureData</code> 的导出方法探测不到，一度以为 API 不支持导出 Gerber/BOM/坐标。</p>
+    <p><span class="lab">根因：</span>这些方法挂在<b>原型</b>上，<code>Object.keys</code> 只列自有属性。</p>
+    <p><span class="lab">修复：</span>沿原型链用 <code>getOwnPropertyNames</code> 逐级收集；优先 <code>lceda-pro doc api</code> 查签名。</p>
+    <p><span class="lab">教训：</span>JS 对象探测要遍历原型链；不要用一次失败的探测否定能力。</p>
+  </div>
+
+  <div class="bug waste">
+    <h4><span class="id">P-06</span><span class="tag t-waste">耗时</span>拼 JS 脚本括号/引号写错，EDA 报语法错误</h4>
+    <p><span class="lab">现象：</span><code>t_outline.js</code> 执行失败；Python 拼 JS 字符串多写了一个 <code>)</code>（<code>('n='+s.length):'?']);});</code>）。</p>
+    <p><span class="lab">根因：</span>手拼 JS 模板，闭合括号与引号难以肉眼核对；heredoc 转义同样易错。</p>
+    <p><span class="lab">修复：</span>写盘后 <code>tail</code> 核对；复杂脚本改为「JSON 数据内联 + 固定模板」分离（<code>const A = &lt;JSON&gt;;</code>）。</p>
+    <p><span class="lab">教训：</span>数据与模板分离，不要手拼长 JS。</p>
+  </div>
+
+  <!-- B -->
+  <h3 id="g-b">B. 原理图 / 桥接（P-07 ~ P-08）</h3>
+
+  <div class="bug rework">
+    <h4><span class="id">P-07</span><span class="tag t-rework">返工</span>刚 save 读到 <code>$1Nxxxx</code> 自动网名，误以为网表坏了</h4>
+    <p><span class="lab">现象：</span>第一次读网表全是 <code>$1Nxxxx</code> 自动名，与期望网表完全对不上。</p>
+    <p><span class="lab">根因：</span>save 之后网表是<b>异步生成</b>的，约需 3 s。</p>
+    <p><span class="lab">修复：</span><code>save_wait</code> 等待 3 s 后重读，立即正常。</p>
+    <p><span class="lab">教训：</span>写入后的派生数据要留等待窗口；"读不到"先排除时序。</p>
+  </div>
+
+  <div class="bug rework">
+    <h4><span class="id">P-08</span><span class="tag t-rework">返工</span>原理图脚序三版改版，PCB 连接表需回灌</h4>
+    <p><span class="lab">现象：</span>编码器 6P、蓝牙 6P、MPU6050 8P 脚序在 v3→v5 之间多次变更；任一版没同步 PCB 就会错连/漏连。</p>
+    <p><span class="lab">根因：</span>原理图是"活文档"，PCB 侧连接表 <code>route_main.py</code>、封装脚名、焊盘网络名是派生数据。</p>
+    <p><span class="lab">修复：</span>以最终版为准：编码器 <code>1=MOTORx_P, 2=GND, 3=ENCx_B, 4=ENCx_A, 5=+5V, 6=MOTORx_N</code>；MPU 1 脚 <code>+3V3</code>；同步更新连接表与焊盘网络；逐脚网表比对 0 错（114 器件 / 371 引脚）。</p>
+    <p><span class="lab">教训：</span>原理图改版后必须重跑网表比对，并把变更回灌到 PCB 几何与布线连接表。</p>
+  </div>
+
+  <!-- C -->
+  <h3 id="g-c">C. 几何 / 坐标系（P-09 ~ P-11）</h3>
+
+  <div class="bug crit">
+    <h4><span class="id">P-09</span><span class="tag t-crit">致命</span>矩形多边形 <code>['R',x,y,w,h,0,0]</code> 语义搞反，且把错结论写进记忆</h4>
+    <p><span class="lab">现象：</span>按"中心点"写的板框/铺铜矩形整体偏移；旧记忆里留下错误结论，后续还按错的理解用。</p>
+    <p><span class="lab">根因：</span><code>x,y</code> 实际是矩形<b>上边起点</b>、向 −y 延伸；整板正确写法是 <code>['R',0,3937,3937,3937,0,0]</code>。</p>
+    <p><span class="lab">修复：</span>全部按"上边起点"改写；以回读多边形顶点和 DRC/渲染双重验证。</p>
+    <p><span class="lab">教训：</span>坐标语义必须实测验证后再固化进文档/记忆；错误经验比没经验更贵。</p>
+  </div>
+
+  <div class="bug crit">
+    <h4><span class="id">P-10</span><span class="tag t-crit">致命</span>POLYGON 焊盘顶点变换写错，J3 大焊盘膨胀到 3000+ mil 堵死整板布线</h4>
+    <p><span class="lab">现象：</span><code>modify_geom.py</code> 平移 J3 后 <code>reroute.py</code> 首跑 <b>14 条 FAIL</b>，<code>endpoint_nodes</code> 对焊盘返回 <code>starts=0</code>，所有走线起点都被堵，报错指向不明。</p>
+    <p><span class="lab">根因：</span>POLYGON 顶点是扁平数组 <code>[x0,y0,'L', x1,y1,...]</code>。旧代码对每个数值对误追加了两次 x，产出 <code>[3435.828,3435.828,356.817,…]</code> 巨型多边形，J3 四个金属化焊盘形状膨胀到覆盖整板的 3000+ mil 矩形。</p>
+    <p><span class="lab">修复：</span>数字两两配对、字符串 token 原样透传：</p>
+<pre><span class="c"># 正确：数值成对处理，字符串（'L' 等）透传</span>
+out=[]; pend=None
+for tok in pts:
+    if isinstance(tok,(int,float)):
+        if pend is None: pend=tok
+        else: out += [pend, tok-265]; pend=None
+    else:
+        if pend is not None: raise ValueError('odd numeric')
+        out.append(tok)</pre>
+    <p><span class="lab">证据：</span>修复后四个大焊盘恢复 ~23.6×51.2 mil：A4B9(3455.5,382.4)、B4A9(3644.5,382.4)、A1B12(3424,382.4)、B1A12(3676,382.4)；布线立刻正常。</p>
+    <p><span class="lab">教训：</span>几何变换后必须做<b>量纲自检</b>（打印变换前后 bbox/顶点数；尺寸放大 10 倍以上必是 bug）。</p>
+  </div>
+
+  <div class="bug waste">
+    <h4><span class="id">P-11</span><span class="tag t-waste">耗时</span>四角净空扫描脚本没处理 POLYGON 焊盘，候选点算错</h4>
+    <p><span class="lab">现象：</span>早期扫描"哪里能放安装孔"的结果与肉眼不符（角落明明有 J3/器件的多边形）。</p>
+    <p><span class="lab">根因：</span><code>pad_dist</code> 只实现了 RECT/ELLIPSE/OVAL，POLYGON 返回 1e9（等于无视）；OVAL 又用椭圆近似而非胶囊距离。</p>
+    <p><span class="lab">修复：</span>补 POLYGON 点在多边形内 + 边距离判定；OVAL 用 capsule 距离；扫描后叠加示意图并截图复核。</p>
+    <p><span class="lab">教训：</span>分析脚本本身也要做 sanity check，不能把"没算到"当"没有"。</p>
+  </div>
+
+  <!-- D -->
+  <h3 id="g-d">D. 布线算法（P-12 ~ P-17）</h3>
+
+  <div class="bug rework">
+    <h4><span class="id">P-12</span><span class="tag t-rework">返工</span>先布远段后，J3 细间距焊盘被邻线封死</h4>
+    <p><span class="lab">现象：</span>U5/J3 的 USB 信号布到一半，<code>J3.A6 (DP)</code> 上方通道全被先布的线占满，无法引出。</p>
+    <p><span class="lab">根因：</span>0.5 mm pitch 细间距焊盘周围是稀缺资源，先布远段等于把入口堵死。</p>
+    <p><span class="lab">修复：</span>对 J3 细间距脚<b>先做扇出</b>到 y=575 空白带：CC1 A5(3500.8) 直上；DM B7(3520.5)/A7(3559.8) 直上 + y=575 横桥；DP A6(3540.2)→y=345 横桥（避开中间 A7）→B6(3579.5)→直上；CC2 B5(3618.9) 直上。</p>
+    <p><span class="lab">教训：</span>密脚/连接器一律"先扇出到空白带，再布远段"；横桥走外侧/下方避让中间脚。</p>
+  </div>
+
+  <div class="bug rework">
+    <h4><span class="id">P-13</span><span class="tag t-rework">返工</span>虚拟端点层号写错，连通性 split</h4>
+    <p><span class="lab">现象：</span><code>conn_check.py</code> 报 <code>USB_CC2 split</code>。</p>
+    <p><span class="lab">根因：</span><code>vpad</code> 默认用 <code>layer=12</code>（通孔），走线从底层出发，与顶层扇出短线物理上断开。</p>
+    <p><span class="lab">修复：</span>代表顶层铜的虚拟端点用 <code>layer=1</code>；只有需要换层的通孔端点才用 <code>layer=12</code>（ELLIPSE 16×16）。</p>
+    <p><span class="lab">教训：</span>虚拟端点的层号按"它代表哪一层实铜"设置，不是按"能否换层"设置。</p>
+  </div>
+
+  <div class="bug rework">
+    <h4><span class="id">P-14</span><span class="tag t-rework">返工</span>GND 短桩过孔与 VBUS 走线间距为 0</h4>
+    <p><span class="lab">现象：</span><code>validate.py</code> 报 via 冲突（cid238 过孔 (3400,545) 压到 VBUS）。</p>
+    <p><span class="lab">根因：</span>短桩路径只考虑了从焊盘引出，没考虑终端过孔与邻近网络走线的净距。</p>
+    <p><span class="lab">修复：</span>短桩改走 <code>y=575 → (3420,565) → (3400,545)</code>，并重布 VBUS 后复检。</p>
+    <p><span class="lab">教训：</span>短桩/扇出生成后必须全套 <code>validate.py</code>，不能只信布线器内部判定。</p>
+  </div>
+
+  <div class="bug rework">
+    <h4><span class="id">P-15</span><span class="tag t-rework">返工</span>旧布线遗留的悬空扇出短线（U3.23 / U3.47）</h4>
+    <p><span class="lab">现象：</span>布线全通后 EDA DRC 仍报 Connection Error：U3.23 / U3.47 的 GND 扇出短线末端没有过孔，铜端点悬空。</p>
+    <p><span class="lab">根因：</span>历史结果遗留的 stub；重布时未扫描"孤立铜端点"。</p>
+    <p><span class="lab">修复：</span>找从焊盘引出的 GND cid −1 短线远端（距焊盘 ≤20 mil）作虚拟 pad，<code>route_stub(R,'GND',pv,8.0,radius=200)</code> 补过孔。<b>U3.23</b> 直接成功；<b>U3.47</b> 周边被 BT_STATE(层1)、PA2(层1)、+3V3、OLED 全堵死，BFS 证明无可达点 → 拆掉挡路的 PA2 cid122 底段 → 补孔 → 用 <code>route_connection</code> 重布 PA2（exp 2724）。</p>
+    <p><span class="lab">教训：</span>重布前先产出"悬空端点清单"；堵死时拆一条最短的路，而不是硬绕。</p>
+  </div>
+
+  <div class="bug crit">
+    <h4><span class="id">P-16</span><span class="tag t-crit">致命</span>重跑重布脚本时，输入基线被自己覆盖</h4>
+    <p><span class="lab">现象：</span>第二次运行 <code>reroute.py</code> 只删了 65 段 / 8 孔（首次是 85 / 10），GND 扇出短桩收集到错误对象 (3676,382.4)，结果不可信。</p>
+    <p><span class="lab">根因：</span>第一次成功后执行了 <code>cp route_result_v8.json route_result.json</code>，脚本第二次读 <code>route_result.json</code>——读到的是上一轮输出，已被污染。</p>
+    <p><span class="lab">修复：</span>脚本固定读备份基线 <code>route_result_final3_bak.json</code>；收集短桩时限定 <code>min(d1,d2) &lt;= 20</code>；输出永远另起文件名 <code>_vN</code>。</p>
+    <p><span class="lab">教训：</span><b>输入基线只读不改</b>；重布脚本必须幂等，并能在重复执行时给出相同结果。</p>
+  </div>
+
+  <div class="bug waste">
+    <h4><span class="id">P-17</span><span class="tag t-waste">耗时</span>回读 lines 1371 ≠ 推送 1431，以为丢了 60 条线</h4>
+    <p><span class="lab">现象：</span>推送 1431 段，EDA 回读 1371 条，反复核对担心漏推。</p>
+    <p><span class="lab">根因：</span>EDA 自动合并首尾相连的共线段（同层同网同宽），属正常行为。</p>
+    <p><span class="lab">修复：</span>以 vias 数量一致 + 飞线 0 + DRC 0 作为最终判据；不拿 lines 数硬对。</p>
+    <p><span class="lab">教训：</span>EDA 里是"几何化简后的状态"，不是 JSON 的逐行镜像。</p>
+  </div>
+
+  <!-- E -->
+  <h3 id="g-e">E. 回写 EDA / 铺铜 / DRC（P-18 ~ P-22）</h3>
+
+  <div class="bug crit">
+    <h4><span class="id">P-18</span><span class="tag t-crit">致命</span>过孔创建缺参数 → 过孔不并网 → 0 长飞线 + Connection Error 181</h4>
+    <p><span class="lab">现象：</span>信号走线看起来全连通，但 DRC Connection Error 181 条、飞线 121 条（GND 99 + +5V 22），并伴随大量 0 长伪飞线。</p>
+    <p><span class="lab">根因：</span>早期 <code>pcb_PrimitiveVia.create</code> 参数不全，创建出的过孔<b>没有接入网络</b>（孤铜）。</p>
+    <p><span class="lab">修复：</span>完整签名：</p>
+<pre>await eda.pcb_PrimitiveVia.create(net, x, y, 11.8, 23.6, 0, null, null, false);
+<span class="c">// (net, x, y, 钻孔11.8mil, 外径23.6mil, ...)</span></pre>
+    <p><span class="lab">教训：</span>创建类 API 参数写全；创建完立刻回读 <code>getState_Net</code> 验证。</p>
+  </div>
+
+  <div class="bug rework">
+    <h4><span class="id">P-19</span><span class="tag t-rework">返工</span><code>pcb_PrimitiveLine.delete(ids)</code> 一次删不干净</h4>
+    <p><span class="lab">现象：</span>返回 <code>ldel:1344</code>，但 <code>left.lines:496</code>；再跑一次才到 0。</p>
+    <p><span class="lab">根因：</span>接口单次批量处理有上限/延迟，返回不代表全删完。</p>
+    <p><span class="lab">修复：</span><code>t_clear_all.js</code> 分批 250 并循环轮询，直到 <code>left.lines==0 &amp;&amp; left.vias==0</code> 才推新线。</p>
+    <p><span class="lab">教训：</span>批量删除/写入必须"回读归零"后再进入下一步。</p>
+  </div>
+
+  <div class="bug crit">
+    <h4><span class="id">P-20</span><span class="tag t-crit">致命</span>误判「纯 API 不能铺铜」，还写进了记忆并让用户去界面手动重建</h4>
+    <p><span class="lab">现象：</span><code>await p.rebuildCopperRegion()</code> 之后查 <code>pcb_PrimitivePoured.getAll()</code> / <code>PrimitiveFill</code> 数量仍是 0，于是下结论"API 生成不了铜皮"，让用户手动去 EDA 界面按重建全部铺铜，并把这条错误结论写进了记忆。</p>
+    <p><span class="lab">根因：</span>两个判断口径都错：① 重建是<b>异步</b>的，需要等数秒；② <code>PrimitiveFill</code>/<code>PrimitivePoured</code> 计数为 0 不代表没铜——权威判据是 <code>PrimitivePour.getAll()</code> + <code>pcb_Drc.check()</code> + 飞线。</p>
+    <p><span class="lab">修复：</span>正确流程：</p>
+<pre>for (const p of await eda.pcb_PrimitivePour.getAll()) await p.rebuildCopperRegion();
+await new Promise(r =&gt; setTimeout(r, 5000));   <span class="c">// 等异步重建完成</span>
+await eda.pcb_Document.save();
+const drc = await eda.pcb_Drc.check(false, false, true);   <span class="c">// 权威判据</span></pre>
+    <p><span class="lab">证据：</span>修正后 DRC 从 52 条 Clearance Error 归 0、飞线 0；后续 memory 补了"更正 19:35 的旧结论"。</p>
+    <p><span class="lab">教训：</span>不要用间接计数否定一个异步操作；验证必须等稳定后用权威判据。错误结论写入文档前要复核。</p>
+  </div>
+
+  <div class="bug rework">
+    <h4><span class="id">P-21</span><span class="tag t-rework">返工</span>推送完成立刻 DRC 报 52 条 Clearance Error</h4>
+    <p><span class="lab">现象：</span>新线推完 DRC 报 52 条间距错；重建铺铜后变 0。</p>
+    <p><span class="lab">根因：</span>铺铜是派生几何，旧铜皮仍按旧线/旧孔裁让，残留铜贴到了新走线。</p>
+    <p><span class="lab">修复：</span>任何几何变更后：全部 pour <code>rebuildCopperRegion</code> → 等 5~6 s → save → 再看 DRC。</p>
+    <p><span class="lab">教训：</span>铺铜必须视为"每次改动后重算的缓存"。</p>
+  </div>
+
+  <div class="bug waste">
+    <h4><span class="id">P-22</span><span class="tag t-waste">耗时</span>重建铺铜后立刻查 DRC，拿到旧结果</h4>
+    <p><span class="lab">现象：</span>脚本里 <code>await rebuildCopperRegion()</code> 后马上 <code>pcb_Drc.check</code>，仍返回旧错误。</p>
+    <p><span class="lab">根因：</span>重建与 DRC 之间无等待；Promise resolve 不等于内部渲染/重算完成。</p>
+    <p><span class="lab">修复：</span>脚本内固定 <code>await new Promise(r=&gt;setTimeout(r,5000~6000))</code> 后再查询。</p>
+    <p><span class="lab">教训：</span>EDA 的异步 API 普遍需要"resolve + 等待"两段式。</p>
+  </div>
+
+  <!-- F -->
+  <h3 id="g-f">F. 丝印 / 机械（P-23 ~ P-27）</h3>
+
+  <div class="bug waste">
+    <h4><span class="id">P-23</span><span class="tag t-waste">耗时</span>丝印文本 create 参数靠猜，试错多次</h4>
+    <p><span class="lab">现象：</span><code>t_text_probe.js</code> / <code>t_str_try.js</code> 多次调用失败/参数不生效。</p>
+    <p><span class="lab">根因：</span>没先查签名。正确是 <b>13 参、layer 在最前</b>：<code>create(layer,x,y,text,'default',fontSize,lineWidth,alignMode,rotation,reverse,expansion,mirror,primitiveLock)</code>；<code>alignMode=3</code> 左下对齐，<code>rotation=90</code> 逆时针竖排。</p>
+    <p><span class="lab">修复：</span>查 <code>doc api</code>/官方文档后按签名重写，一次成功。</p>
+    <p><span class="lab">教训：</span>动手前查签名，比试错快 10 倍。</p>
+  </div>
+
+  <div class="bug rework">
+    <h4><span class="id">P-24</span><span class="tag t-rework">返工</span>丝印压走线；J2 位号在板外</h4>
+    <p><span class="lab">现象：</span>J2 的 <code>1 +12V</code> 初放 (442,1036) 压到 VIN_12V 红色走线；J2 位号属性在板外 (−50.7,948.1,rot90)。</p>
+    <p><span class="lab">根因：</span>放文本时只看焊盘相对位置，没对照走线层；位号沿用旧摆位未随器件移动。</p>
+    <p><span class="lab">修复：</span>文本下移到 (442,1082)；位号移到板内 (16,1362,rot0)；放大截图逐条复核。</p>
+    <p><span class="lab">教训：</span>丝印落板后必须放大截图检查"不压焊盘/走线/出框"三件事。</p>
+  </div>
+
+  <div class="bug rework">
+    <h4><span class="id">P-25</span><span class="tag t-rework">返工</span>先建孔后补禁布区，铺铜白重建一轮</h4>
+    <p><span class="lab">现象：</span>M3 孔建好并重建铺铜后，高倍截图发现铜皮只避让了孔壁一圈（默认间距），没有做到 Ø6 mm 禁布圈。</p>
+    <p><span class="lab">根因：</span>顺序反了：先 <code>PrimitivePad</code> 并重建，之后才想起建 <code>PrimitiveRegion</code>。</p>
+    <p><span class="lab">修复：</span>补 4 个禁布区再重建铺铜：</p>
+<pre>const poly = eda.pcb_MathPolygon.createPolygon(['CIRCLE', x, y, 118]); <span class="c">// R=118mil≈Ø6mm</span>
+const r = await eda.pcb_PrimitiveRegion.create(12, poly, [5, 7], name + '_KEEP', 0, false);</pre>
+    <p><span class="lab">教训：</span>一次把几何约束建全（孔 + 禁布 + 板框）再重建铺铜，别多轮重建。</p>
+  </div>
+
+  <div class="bug waste">
+    <h4><span class="id">P-26</span><span class="tag t-waste">耗时</span>圆角板框改完，界面仍显示直角，一度以为失败</h4>
+    <p><span class="lab">现象：</span>polyline 已 <code>setState_Polygon</code> 并 save，画布看还是直角，怀疑没生效。</p>
+    <p><span class="lab">根因：</span>EDA 画布缓存/重绘延迟，显示的是旧图形。</p>
+    <p><span class="lab">修复：</span>切页签/缩放/重开；用回读多段线 <code>getSource</code> 点数 + 导出 Gerber <code>GKO</code> 验证（首点 <code>X=2.000mm</code>、四角圆弧）；告知用户刷新显示。</p>
+    <p><span class="lab">教训：</span>界面 ≠ 数据，以存档回读与导出文件为准。</p>
+  </div>
+
+  <div class="bug comm">
+    <h4><span class="id">P-27</span><span class="tag t-comm">沟通</span>用户截图只截到空白板边，无法判读孔位</h4>
+    <p><span class="lab">现象：</span>用户说"铜柱可以放在这些位置"，收到的是 368×208（3.6 KB）的截图，只有一条空白板边，没有任何标记点。</p>
+    <p><span class="lab">处理：</span>没有瞎猜：用 Python 扫描四角/底边净空 → 出方案示意图 <code>m3_proposal.png</code> → 用 AskUserQuestion 给 3 个选项让用户拍板 → 用户又提出"下边的可以摆在中间一点，顶部是空的" → 把 MH3/MH4 内收到 (1137,197)/(2800,197)。</p>
+    <p><span class="lab">教训：</span>输入信息不足时摆选项让用户确认，比猜完再返工快；关键位置要附图/坐标。</p>
+  </div>
+
+  <!-- G -->
+  <h3 id="g-g">G. 导出 / 交付（P-28 ~ P-30）</h3>
+
+  <div class="bug rework">
+    <h4><span class="id">P-28</span><span class="tag t-rework">返工</span>导出文件被 WPS/Excel 占用，写不进去</h4>
+    <p><span class="lab">现象：</span><code>open(p,'wb')</code> 抛 <code>PermissionError</code>（BOM/坐标表正在 WPS 里打开）。</p>
+    <p><span class="lab">修复：</span>降级写 <code>PCB_开发板_BOM_最新.xlsx</code> / <code>PCB_开发板_坐标_PickPlace_最新.xlsx</code>，明确告诉用户发板用 <code>_最新</code>；关闭占用后可覆盖原名。</p>
+    <p><span class="lab">教训：</span>写盘前先探测可写；被占用时有降级命名方案并说明清楚。</p>
+  </div>
+
+  <div class="bug crit">
+    <h4><span class="id">P-29</span><span class="tag t-crit">致命</span>旧 Gerber 静默过期：129 KB 无内层铜</h4>
+    <p><span class="lab">现象：</span>所有修改完成后，<code>制板输出/PCB_开发板_Gerber.zip</code> 仍是 19:33 的旧文件（129,284 B），内层 <code>G1/G2 Copper Areas: 0</code>——如果直接发板会做出没有内层平面/没铺铜的板。</p>
+    <p><span class="lab">根因：</span>几何/丝印/机械多次改动后没有重新导出；导出成功也不等于内容最新。</p>
+    <p><span class="lab">修复：</span>最终重新导出 Gerber/BOM/坐标并覆盖；解码断言 <code>len==size</code>；核对 zip 条目 17 个、大小 393,797 B、GKO 圆角、NPTH 4 孔、坐标表新摆位。</p>
+    <p><span class="lab">教训：</span>交付文件的时间戳和内容必须与最终状态一致；"导出"之后必须"抽检内容"。</p>
+  </div>
+
+  <div class="bug waste">
+    <h4><span class="id">P-30</span><span class="tag t-waste">耗时</span>目录混乱：527 个临时文件 + 过期记忆 + 重复副本</h4>
+    <p><span class="lab">现象：</span><code>schwork/</code> 堆了 527 个文件（大量旧版脚本/截图/备份）；<code>制板输出/</code> 同时有原名与 <code>_最新</code> 两套；memory 里保留着"API 不能铺铜"的旧结论。</p>
+    <p><span class="lab">修复：</span>工作区根只留 <code>制板输出/</code> 与 <code>复盘报告/</code>；skill 放 <code>.workbuddy/skills/lceda-pcb-fullflow/</code>；memory 中旧结论加"更正"标记。</p>
+    <p><span class="lab">教训：</span>临时产物与交付物分离；结论变更要回写文档；交付目录只放最终文件。</p>
+  </div>
+</section>
+
+<!-- ============ 4. DEEP DIVE ============ -->
+<section id="deep">
+  <h2>4. 最贵的 4 个错误深挖</h2>
+
+  <h3>4.1 P-10：一个坐标对处理 bug，把焊盘放大成"整板地毯"</h3>
+  <div class="card">
+    <p>输入是扁平数组，旧代码把每个数字对写成了 <code>[x, x, y, ...]</code>。J3 的四个 POLYGON 焊盘随即膨胀到 <b>3000+ mil</b>：</p>
+<pre><span class="c">// 错误产出（x 被写了两次，y 被挤成下一个点）</span>
+[3435.828, 3435.828, 356.817, ...]
+
+<span class="c">// 修复后</span>
+['L', 3424.0, 382.4, ...]  <span class="c">// 约 23.6 × 51.2 mil 的正常焊盘</span></pre>
+    <p>表现极具迷惑性：布线器不报"形状错"，而是 <code>route_connection</code> 全 FAIL、<code>endpoint_nodes</code> 返回 <code>starts=0</code>，看起来像"布线器坏了 / 线宽太宽 / 栅格太粗"，实际是起点本身被当成障碍物。</p>
+    <div class="warn"><b>防御措施：</b>任何几何变换脚本，在输出前打印「每类焊盘数量 + 每个 POLYGON 的顶点数 + 变换后 bbox（min/max）」；尺寸超过器件合理范围 10 倍立即中止。这次排查多花了约 20 分钟。</div>
+  </div>
+
+  <h3>4.2 P-16：基线被自己覆盖，第二次重布静默出错</h3>
+  <div class="card">
+    <p>流程写成：<code>reroute.py</code> 读 <code>route_result.json</code> → 写 <code>route_result_v8.json</code> → 成功后 <code>cp</code> 覆盖 <code>route_result.json</code>。第一次完美，第二次运行输入变成了 v8：</p>
+    <table>
+      <tr><th>项</th><th>首次（基线 final3_bak）</th><th>二次（误读 v8）</th></tr>
+      <tr><td>删除 segs / vias</td><td>85 / 10</td><td>65 / 8</td></tr>
+      <tr><td>GND 扇出短桩匹配</td><td>正确 4 个焊盘</td><td>错收集到 (3676,382.4)</td></tr>
+    </table>
+    <p>这类 bug 最危险的地方在于<b>不会报错</b>，会生成看起来"更完整"的结果。修复：固定读 <code>route_result_final3_bak.json</code>，短桩收集加 <code>min(d1,d2) &lt;= 20</code> 约束，输出永不带覆盖式 cp 回输入名。</p>
+  </div>
+
+  <h3>4.3 P-20：用错误的判据，否定了正确的 API</h3>
+  <div class="card">
+    <p>真实链条是：<code>rebuildCopperRegion()</code> 异步生效 → 立刻查 <code>PrimitivePoured</code>/<code>PrimitiveFill</code> 数量为 0 → 得出"API 不能铺铜" → 写进 memory → 让用户手动操作 EDA 界面。直到后来重建后等 6 s 再查 DRC，才发现 DRC 从 52 条 Clearance Error 直接归 0、飞线消失，铺铜其实早就成功了。</p>
+    <div class="note"><b>通用规律：</b>对异步 API，判据应选"最终权威状态"（DRC、飞线、渲染/导出），而不是"中间计数接口"。任何写入 memory 的结论，必须写明验证方式和证据。</div>
+  </div>
+
+  <h3>4.4 P-29：导出成功 ≠ 导出最新</h3>
+  <div class="card">
+    <p>过程里改了连接器摆位、重布了全部网络、改了圆角与安装孔，但 <code>制板输出/</code> 里的 Gerber 还停留在 19:33 的版本，仅 129 KB 且内层铜区为 0。验证方法：解压 zip 逐条检查：</p>
+<pre>zip test: None
+entries 17
+GKO first point: G01X200000Y0D02*   <span class="c"># X=2.000mm 圆角起点</span>
+Drill_NPTH: 4 × Ø3.2004mm holes
+CD size: 393,797 bytes (vs old 129,284)</pre>
+    <p>教训：交付前把"重导 + 校验"作为固定步骤（见下节门禁第 8 条）。</p>
+  </div>
+</section>
+
+<!-- ============ 5. RUNBOOK ============ -->
+<section id="runbook">
+  <h2>5. 正确流程与阶段的固定门禁（写进 Skill 的版本）</h2>
+  <div class="card">
+    <ul class="chk">
+      <li><b>先停后做：</b>孔位/朝向/脚序/圆角有歧义时，先给选项 + 方案图让用户确认，禁止猜。</li>
+      <li><b>S1 原理图：</b>模块框 → 栅格排布 → 正交走线/网络标签 → <b>逐脚网表比对 0 错</b>、记录悬空脚白名单。</li>
+      <li><b>S2 桥接：</b>位号为主键，原理图脚序/网表变更必须同步 <code>route_main.py</code>、封脚名、焊盘网络；几何快照 <code>pcb_geom2.out</code> 备份。</li>
+      <li><b>S3 布局：</b>结构件贴板边、开口朝外；功能分区；避让靠"移小器件"；几何变换后打印 bbox 做量纲自检。</li>
+      <li><b>S4 布线：</b>细间距先扇出到空白带；虚拟端点按铜层设置 layer；<code>fails=0</code> + <code>validate.py</code> 五项 0 + <code>conn_check.py</code> split 0。</li>
+      <li><b>S5 回写：</b>清线循环到 <code>left=0</code>；分批推送（180 线/批、150 孔/批）；过孔参数写全；save。</li>
+      <li><b>S6 铺铜/DRC：</b>每个 pour <code>rebuildCopperRegion</code> → 等 5~6 s → save → <code>pcb_Drc.check</code> + 分页 <code>getRatlines</code>；判据：DRC 空、飞线 0。</li>
+      <li><b>S7 丝印/机械：</b>丝印不压焊盘/走线/出框、位号回板内；孔 + 禁布 + 圆角一次建全再重建铺铜；界面旧显示以数据/导出为准。</li>
+      <li><b>S8 导出：</b>重导 Gerber/BOM/坐标；校验 zip 可读/层齐全/GKO 圆角/NPTH 孔/坐标表；被占用则降级 <code>_最新</code> 并说明。</li>
+      <li><b>S9 汇报：</b>附实机截图 + 关键回执 JSON + 待用户操作项；更新 memory 与 pitfalls。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ 6. ASSETS ============ -->
+<section id="assets">
+  <h2>6. 本次沉淀的资产</h2>
+  <div class="card">
+    <table>
+      <tr><th>位置</th><th>内容</th></tr>
+      <tr><td><code>.workbuddy/skills/lceda-pcb-fullflow/SKILL.md</code></td><td>Skill 入口：触发词、主流程门禁、速查参数、最小 Runbook</td></tr>
+      <tr><td><code>.../references/technical-manual.md</code></td><td>完整详细技术手册（原理图布局→桥接→PCB→布线→回写→丝印/机械→导出）</td></tr>
+      <tr><td><code>.../references/eda-api-reference.md</code></td><td>实测 API 签名与原型链速查</td></tr>
+      <tr><td><code>.../references/pitfalls.md</code></td><td>本页 30 条错误的结构化版本（P-01~P-30）</td></tr>
+      <tr><td><code>.../scripts/</code></td><td>router.py / pcbgeo.py / validate.py / conn_check.py / push_gen.py / modify_geom.py</td></tr>
+      <tr><td><code>.../cases/dual-motor-devboard/</code></td><td>本案例记录 + 重布脚本范例 reroute_example.py</td></tr>
+      <tr><td><code>复盘报告/index.html</code> + <code>assets/</code></td><td>本复盘页（独立可离线打开）</td></tr>
+      <tr><td><code>制板输出/</code></td><td>最终 Gerber / BOM / 坐标文件（已核验为最新状态）</td></tr>
+    </table>
+  </div>
+</section>
+
+<footer>
+  复盘生成于 2026-12-16 · 数据来自 EDA 回读、validate/conn_check 输出、Gerber/DRP 核验与过程记录 · 时间分布为估算值，仅用于定位耗时结构。
+</footer>
+
+</main>
+</div>
+</div>
+</body>
+</html>

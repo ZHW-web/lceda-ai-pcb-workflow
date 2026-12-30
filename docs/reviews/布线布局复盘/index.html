@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>布线·布局阶段复盘 — MSPM0 电赛开发板 45×70</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1f2430; --muted:#6b7280;
+    --line:#e5e7eb; --blue:#2563eb; --green:#16a34a; --red:#dc2626;
+    --amber:#d97706; --purple:#7c3aed;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--ink); line-height:1.65; padding:32px 16px;}
+  .wrap{max-width:960px; margin:0 auto;}
+  h1{font-size:26px; margin-bottom:4px;}
+  .sub{color:var(--muted); font-size:14px; margin-bottom:24px;}
+  h2{font-size:19px; margin:36px 0 14px; padding-left:10px; border-left:4px solid var(--blue);}
+  h3{font-size:15.5px; margin:18px 0 8px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:14px;}
+  .grid{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:6px;}
+  .stat{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px;}
+  .stat .num{font-size:24px; font-weight:700;}
+  .stat .lab{font-size:12.5px; color:var(--muted); margin-top:2px;}
+  .ok .num{color:var(--green);} .bad .num{color:var(--red);} .mid .num{color:var(--amber);}
+  table{width:100%; border-collapse:collapse; font-size:13.5px; margin:10px 0;}
+  th,td{border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top;}
+  th{background:#f0f2f5; font-weight:600;}
+  .tag{display:inline-block; font-size:11.5px; padding:1px 8px; border-radius:99px; margin-right:6px; white-space:nowrap;}
+  .t-ok{background:#dcfce7; color:#166534;} .t-bad{background:#fee2e2; color:#991b1b;}
+  .t-warn{background:#fef3c7; color:#92400e;} .t-info{background:#dbeafe; color:#1e40af;}
+  code{background:#f0f2f5; padding:1px 5px; border-radius:4px; font-size:12.5px; font-family:Consolas,monospace;}
+  .csl{font-size:12px; color:var(--muted); margin-top:4px; font-family:Consolas,monospace; word-break:break-all;}
+  .why{margin:6px 0 0 0; padding-left:20px;}
+  .why li{margin:5px 0;}
+  .plan{border-left:4px solid var(--purple);}
+  .plan b{color:var(--purple);}
+  .foot{color:var(--muted); font-size:12.5px; margin-top:28px; text-align:center;}
+  .arrow{color:var(--muted);}
+  .verdict{background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:16px 20px; margin:14px 0;}
+  .verdict b{color:#92400e;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>布线·布局阶段复盘</h1>
+<div class="sub">MSPM0G3507 电赛开发板 · 45×70mm 双层 · 47 器件 · 2026-12-19 · 小安 ⚡</div>
+
+<div class="verdict">
+<b>一句话结论：</b>桥接与布局已经做完且过硬（47/47 器件、284 焊盘全挂网、回读零差异、布局自检全零）；
+卡在<b>布线 v3：45 个网失败（73/89 条边）</b>。根因已定位——<b>不是布线器坏了，是 U1（LQFP-64）四周没有扇出走廊，先走的网把后走的网的出脚口封死了</b>。这是布局阶段的欠账，不是脚本 bug。
+</div>
+
+<h2>一、总体进度</h2>
+<div class="grid">
+  <div class="stat ok"><div class="num">✔ 过</div><div class="lab">G1 门禁：ERC=0 + 网表逐脚 0 错</div></div>
+  <div class="stat ok"><div class="num">47/47</div><div class="lab">器件进 PCB + 284 脚挂网，回读全 0 差异</div></div>
+  <div class="stat ok"><div class="num">0/0/0</div><div class="lab">布局 v3：重叠 / 越界 / 孔冲突</div></div>
+  <div class="stat bad"><div class="num">45 网</div><div class="lab">布线 v3 失败（73 条边 0/1）</div></div>
+</div>
+
+<table>
+<tr><th>阶段</th><th>状态</th><th>证据</th></tr>
+<tr><td>S0 工程搭建</td><td><span class="tag t-ok">完成</span></td><td><code>.eprj3</code> 文件夹工程，session 存活，PCB1=<code>0f82cc0a7f8007e8</code></td></tr>
+<tr><td>S1 原理图三页 + G1</td><td><span class="tag t-ok">完成</span></td><td>ERC=0（严格模式）；<code>netlist_jlc.txt</code> 47 器件 / 279 网络脚，逐脚比对 0 错</td></tr>
+<tr><td>S1.5 器件进 PCB（本次最大突破）</td><td><span class="tag t-ok">完成</span></td><td>推翻此前"三条路不通"结论：<code>pcb_PrimitiveComponent.create</code> 引用网表 <code>{libraryUuid: projectId, uuid: Device}</code> 路线走通；6.3s 放完 47 器件，逐 pad <code>setState_Net</code> 挂网，回读 MISSING=0 / EXTRA=0 / MISMATCH=0</td></tr>
+<tr><td>S3 板框 + M3</td><td><span class="tag t-ok">完成</span></td><td>45×70 R2mm 圆角（8 段弧拟合）+ 四角 M3，孔心距边 5mm</td></tr>
+<tr><td>S3 布局定稿</td><td><span class="tag t-ok">完成（v3）</span></td><td><code>gen_layout.py</code> 自检：重叠 0 / 越界 0 / 孔冲突 0；47/47 推送 EDA <code>saved=true</code>（2.7s）</td></tr>
+<tr><td>S4 离线布线</td><td><span class="tag t-bad">v3 失败，根因已定位</span></td><td><code>route_result_v1.json</code>：segs 312 / vias 39 / <b>fails 73（45 网）</b></td></tr>
+<tr><td>S4.5 铺铜 + DRC / S5 导出 / S6 交付</td><td><span class="tag t-warn">未开始</span></td><td>等布线过门禁</td></tr>
+</table>
+
+<h2>二、这一程实际做了什么（时间线）</h2>
+<div class="card">
+<table>
+<tr><th>#</th><th>动作</th><th>结果</th></tr>
+<tr><td>1</td><td>布局 v3 收敛：修最后 2 处重叠（Y1.2↔Y2.1、C14.1↔C2.1）</td><td>✔ 以打印的模型 rect 为准修坐标：Y2 下移至 (1050,2030)、C14 下移至 (880,2040)；自检全零。期间我手算坐标用了旧值错怪检查器，实测后确认模型没错（已沉淀 P-46）</td></tr>
+<tr><td>2</td><td>47 器件新坐标批量推送 EDA</td><td>✔ moved=47 fails=[] saved=true，2.7s</td></tr>
+<tr><td>3</td><td>全量布线 v3（后台 290.7s）</td><td>✘ segs 312 / vias 39 / 45 网失败，比 v1 还差（v1: 431/65/40 网失败）</td></tr>
+<tr><td>4</td><td>按周工要求"不死跑、先动脑"：单网诊断 PA29</td><td>✔ 关键证据：<b>干净板 0.7s 走通，回放已布线段后失败</b> → 先走的网封死了出脚口</td></tr>
+<tr><td>5</td><td>追查是谁封的：PA26/PA27/PA25 的路径还原</td><td>✔ 见第三节根因分析；诊断过程中我自己先踩了两个坑（下述）</td></tr>
+<tr><td>6</td><td>skill 沉淀 P-46 / P-47（冲突调试以模型为准、rot90 焊盘宽高对调）</td><td>✔ 已写入 <code>pitfalls.md</code></td></tr>
+</table>
+</div>
+
+<h2>三、没做好的地方 — 根因分析</h2>
+
+<h3>① 布局层面：U1 四周没留扇出走廊（欠账的源头）</h3>
+<div class="card">
+<p><b>事实：</b>LQFP-64 焊盘间距 19.7mil，焊盘本体宽 11.8mil，<b>相邻焊盘间隙只有 7.9mil</b>。
+按间距规则（CLEAR 6.4 + 线宽/2 3），任何网都不可能从两个焊盘<b>之间</b>穿过去——每个脚只能<b>垂直于焊盘排</b>向外出，然后再拐弯。这意味着 U1 上边（脚 33–48）、下边（脚 1–16）、左右两边各需要一条<b>紧贴脚位的水平/垂直扇出通道</b>，布局时必须把这些通道留出来，其他器件和过孔不许占。</p>
+<p><b>现状：</b>晶振 Y1/Y2 + 贴脚电容 C14/C15/C16/C17/C2/C8 全部压在 U1 上边通道的外侧一排（y 1900–2050），且 U1 上边通道（y≈1755–1800）本身没有被明确划为保留区——它只是"恰好现在没东西"，任何人都可以走。</p>
+<p><b>教训：</b>布局检查器只查了"器件重叠 / 越界 / 孔冲突"三项，<b>没有查"可布线性"（每个出脚方向的通道容量）</b>。通道容量检查应该加进 <code>gen_layout.py</code>。</p>
+</div>
+
+<h3>② 布线层面：先到先得，没有全局扇出规划</h3>
+<div class="card">
+<p>还原 v3 的失败链条（证据齐全，可复现）：</p>
+<table>
+<tr><th>网</th><th>它走了哪条路</th><th>后果</th></tr>
+<tr><td>PA26（J3.19 ↔ U1.30）</td><td>bottom 层横穿 y=1730，正好从 U1 上边一排 SMD 焊盘<b>正下方</b>掠过（物理合法：底层线不碰顶层焊盘铜）</td><td>占死了 U1 上边脚在 bottom 层的出脚带</td></tr>
+<tr><td>PA27（J3.20 ↔ U1.31）</td><td>同样走 bottom 层 y=1745 横穿</td><td>第二道封堵</td></tr>
+<tr><td>PA25（J3.18 ↔ U1.26）</td><td>过孔落在 (945,1675)（U1 右上角内侧）+ 顶层斜线切角</td><td>过孔两层都挡，切掉了右上角唯一的绕行口</td></tr>
+<tr><td>PA29（J3.22 ↔ U1.36）等 45 个网</td><td>—</td><td><b>全灭：0/1 边，A* 扩展 120 万格无路</b>；干净板同一对端点 0.7s 即通</td></tr>
+</table>
+<p style="margin-top:8px"><b>本质：</b>布线顺序"按脚数少优先"（PA25/26/27 都是 2 脚网排最前），它们是 J3↔U1 的长网，A* 贪最短路——而最短路恰好穿过 U1 的扇出带。先走的网各自"合法"，合起来把后来者全部堵死。<b>A* 只保证单条边最优，没有"这里还要留给别人过"的概念。</b></p>
+</div>
+
+<h3>③ 慢的原因（如实记）</h3>
+<div class="card">
+<ul class="why">
+<li><b>被动式布局迭代 ×3 轮：</b>v1 大面积失败 → 才发现电容列堵走廊；v2 失败 → 才发现晶振放错边；v3 失败 → 才发现扇出带问题。每轮 = 5 分钟布线 + 推送 + 导出几何 + 重推，全程约 10–15 分钟，三轮就是 40 分钟。<b>正确姿势是布局阶段就做通道容量检查，一次到位。</b></li>
+<li><b>我自己手算坐标出错（1 轮浪费）：</b>调试 Y1.2 重叠时用了上一轮的旧 y 值（1845），错怪检查器有 bug。实际模型是对的（P-46）。</li>
+<li><b>脚本隐式 import 旧模块（40 分钟浪费，P-45）：</b><code>r_router.py</code> 内部 <code>from pcbgeo import *</code> 指向旧的 788×788 板副本，栅格/板边静默错位，两轮布线白跑。复制脚本改参数后必须 grep 全部 import。</li>
+<li><b>增量重布失效（P-45）：</b>布局变更后旧的线按旧几何画，直接穿新挪的 pad（seg-pad 负值短路）。任何布局变更只能全量重布，没有便宜的局部修补。</li>
+</ul>
+</div>
+
+<h2>四、下一步怎么解（三个方案，请周工拍板）</h2>
+<div class="card plan">
+<p><b>方案 A（推荐）：U1 扇出保留带 + 分组重排布线顺序</b></p>
+<ul class="why">
+<li>在 <code>build_blocked</code> 里加 4 条保留带：上边 y∈[1660,1800]、下边 y∈[1200,1340]、左 x∈[620,745]、右 x∈[1030,1150]（U1 bbox 范围内）。<b>只有焊盘落在该带内的网才允许进带</b>，其余网（包括排针长网）一律绕 U1 外围走。</li>
+<li>布线顺序改为：U1 短出脚网（VCORE/VREF/晶振，层锁定）→ U1 其余网 → 排针长网最后，且长网必须先垂直冲出保留带再拐弯。</li>
+<li>代价：改 router 约 40–60 行 + 全量重布一轮（约 5 分钟）。收益：直接对症，45 个失败网大概率收敛到个位数。</li>
+</ul>
+</div>
+<div class="card plan">
+<p><b>方案 B：只改布线顺序（最小改动）</b></p>
+<ul class="why">
+<li>不动 router，只把顺序改成"U1 网全部先走、长网最后"，并给长网手动加 waypoint（强制从 y&gt;1800 绕）。</li>
+<li>代价：改动 10 行。风险：U1 网内部也有长网（PA25 这种 U1.26↔J3.18 横穿板），可能还是互相堵，<b>可能需要 2–3 轮试错</b>。</li>
+</ul>
+</div>
+<div class="card plan">
+<p><b>方案 C：布局再让一步（治本但动静大）</b></p>
+<ul class="why">
+<li>把 U1 四周的晶振组/电容整排再外移 1.5–2mm，把扇出带彻底清空成"无人区"，再配合方案 A 的保留带。</li>
+<li>代价：布局重推 + 几何重导 + 全量重布，约 20 分钟。收益：最稳，符合"能稳定演示"原则。</li>
+</ul>
+</div>
+
+<div class="verdict">
+<b>我的建议：A + C 的缩水版</b> —— 先做 A（保留带 + 顺序重排）跑一轮看数字；如果失败网仍 &gt;10，再动 C。每轮都先诊断再动手，不再盲跑。
+</div>
+
+<h2>五、本次沉淀进 skill 的东西（可复用资产）</h2>
+<div class="card">
+<ul class="why">
+<li><code>eda-api-reference.md §2A</code>：器件进 PCB 的完整 API 表（create 引用格式 / setState_Net / waitForDocumentReady 位置参数）</li>
+<li><code>pitfalls.md P-39~47</code>：9 条，含桥接三坑、LQFP 脚序实测铁律（P-42）、走廊禁电容列（P-43）、先查布局不死调参数（P-44）、隐式 import（P-45）、冲突调试以模型为准（P-46）、rot90 焊盘宽高对调（P-47）</li>
+<li>全套离线工具链：<code>gen_layout.py</code>（布局建模+三检查）、<code>r_router.py</code>（A* 布线器）、<code>diag_pa29.py</code>（单网诊断模板——干净板对照法，这次就是靠它定位根因）</li>
+<li>状态四件套：<code>成果/状态/</code>（progress.json / checks.log / constraints.md / blockers.md），跨会话可续</li>
+</ul>
+</div>
+
+<div class="foot">复盘报告 · 布线布局复盘 · 生成于 2026-12-19 15:45 · 小安</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill 体系总结 — 工作区长期训练规划</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1f2430; --muted:#6b7280;
+    --line:#e5e7eb; --blue:#2563eb; --green:#16a34a; --red:#dc2626;
+    --amber:#d97706; --purple:#7c3aed;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--ink); line-height:1.65; padding:32px 16px;}
+  .wrap{max-width:960px; margin:0 auto;}
+  h1{font-size:26px; margin-bottom:4px;}
+  .sub{color:var(--muted); font-size:14px; margin-bottom:24px;}
+  h2{font-size:19px; margin:36px 0 14px; padding-left:10px; border-left:4px solid var(--blue);}
+  h3{font-size:15.5px; margin:18px 0 8px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:14px;}
+  table{width:100%; border-collapse:collapse; font-size:13.5px; margin:10px 0;}
+  th,td{border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top;}
+  th{background:#f0f2f5; font-weight:600;}
+  .tag{display:inline-block; font-size:11.5px; padding:1px 8px; border-radius:99px; margin-right:6px; white-space:nowrap;}
+  .t-ok{background:#dcfce7; color:#166534;} .t-bad{background:#fee2e2; color:#991b1b;}
+  .t-warn{background:#fef3c7; color:#92400e;} .t-info{background:#dbeafe; color:#1e40af;}
+  code{background:#f0f2f5; padding:1px 5px; border-radius:4px; font-size:12.5px; font-family:Consolas,monospace;}
+  .why{margin:6px 0 0 0; padding-left:20px;}
+  .why li{margin:5px 0;}
+  .verdict{background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:16px 20px; margin:14px 0;}
+  .verdict b{color:#92400e;}
+  .fix{background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:16px 20px; margin:14px 0;}
+  .fix b{color:#1e40af;}
+  .foot{color:var(--muted); font-size:12.5px; margin-top:28px; text-align:center;}
+  .arch{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  .arch .card{margin-bottom:0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Skill 体系总结</h1>
+<div class="sub">工作区长期训练规划 · 基于 12-16 ~ 12-19 四天四块板实证 · 2026-12-19 · 小安 ⚡</div>
+
+<div class="verdict">
+<b>一句话结论：</b>这个工作区要长期训练，skill 就是它的<b>肌肉记忆</b>。现状是 5 个 skill 共 <b>≈6.4MB</b>，其中规则类与全流程类大面积重叠、门禁只有 1/4 脚本化——知识存量很厚，<b>执行纪律很薄</b>。方向：按 OhmWatch 模式收敛成"薄入口 + 三闸机 + 共享知识库"，让正确的做法不需要自觉，错的做法跑不过脚本。
+</div>
+
+<h2>一、现状盘点（实测）</h2>
+<table>
+<tr><th>Skill</th><th>体积</th><th>定位</th><th>健康度</th><th>问题</th></tr>
+<tr><td><code>lceda-layout-skill</code></td><td><b>6.0MB</b>（9 篇 references + 7 个 tools py）</td><td>规则红线 / 审板 / 按场景规范</td><td><span class="tag t-warn">重但有用</span></td><td>体积失控；内嵌套 <code>skills/lceda-sch-rules/</code> 造成导航失效（项目 MEMORY 找不到它，误记为"不存在"）；<code>gerber_gate.py</code> 无退出码</td></tr>
+<tr><td><code>lceda-pcb-fullflow</code></td><td>172K（9 个 py + 3 篇 references + 案例）</td><td>全流程实操：桥接→布局→布线→回写→铺铜</td><td><span class="tag t-ok">最有价值</span></td><td>与 mspm0-board 全流程重叠；<code>validate.py / conn_check.py</code> 存在但没串成 G2 一键闸机</td></tr>
+<tr><td><code>lceda-mspm0-board</code></td><td>56K（v2.0 速度版 + checklist）</td><td>MSPM0 板专用全流程三门禁</td><td><span class="tag t-bad">与 fullflow 重叠</span></td><td>又一套全流程 = 第二份真相源；规则改一处要同步两个 SKILL.md</td></tr>
+<tr><td><code>easyeda-cli-skill</code></td><td>126K</td><td>CLI 基础用法</td><td><span class="tag t-info">基础层</span></td><td>与 fullflow 的 S0（doctor/连接）部分重叠</td></tr>
+<tr><td><code>easyeda-enhanced-schematic-skill</code></td><td>32K</td><td>原理图 net-fanout</td><td><span class="tag t-info">专用层</span></td><td>暂无冲突</td></tr>
+</table>
+
+<h3>门禁脚本化进度：1/4</h3>
+<div class="card">
+<table>
+<tr><th>闸机</th><th>应拦截什么</th><th>现状</th></tr>
+<tr><td>G1 原理图</td><td>ERC / 网表逐脚比对 / 封装一致性</td><td><span class="tag t-ok">已脚本化</span> <code>lceda-sch-rules/scripts/check_sch_rules.py</code> 有退出码</td></tr>
+<tr><td>G2 布局+布线</td><td>重叠/越界/孔冲突/<b>扇出通道容量（12-19 新增教训）</b>/布线 validate / 连通性</td><td><span class="tag t-bad">未脚本化</span>：原料在 <code>fullflow/scripts/validate.py、conn_check.py</code>，但无退出码、无通道容量项、无统一入口</td></tr>
+<tr><td>G3 制造文件</td><td>Gerber 反查 / BOM 坐标一致性</td><td><span class="tag t-warn">半成品</span>：<code>gerber_gate.py</code>、<code>gerber_audit.py</code> 存在，无退出码、未纳入 skill 固定流程</td></tr>
+<tr><td>速度红线</td><td>连续 2 轮无净进展 → 强制停</td><td><span class="tag t-bad">纯文字</span>，12-17/12-19 两次靠人喊停</td></tr>
+</table>
+</div>
+
+<h2>二、为什么"天天复盘、天天重演"</h2>
+<div class="card">
+<ul class="why">
+<li><b>复盘产出文字，不产出闸机。</b>12-17 复盘 5 条根因"已固化进 skill"——固化的是句子。12-19 布线 v3 首跑 45 网失败，和 12-17 的 37 网失败是同一类病（布局可布线性没查），因为检查清单里没有那一项脚本。</li>
+<li><b>规则四处同步，漏一处就是矛盾规则。</b>同一件事（如"布局变更必须全量重布"）分散在 fullflow SKILL.md、mspm0 SKILL.md、pitfalls、checklist 四个地方——改一次要动四处。</li>
+<li><b>两个全流程 skill = 两份真相源。</b>mspm0-board v2.0 是从 fullflow 复制改的（P-45 的隐式 import 事故直接源头）。</li>
+<li><b>我的活证据：</b>12-19 我明知 P-44"先查布局"，但 gen_layout 三检查里没有"扇出通道容量"项——<b>知道要查，查无可查</b>。而 <code>diag_pa29.py</code> 干净板对照法 5 分钟确诊 45 个失败网，证明确定性工具一旦存在，纪律问题自动消失。</li>
+</ul>
+</div>
+
+<h2>三、目标架构（OhmWatch 式薄入口）</h2>
+<div class="arch">
+<div class="card">
+<h3>收敛后：1 入口 + 3 闸机 + 2 知识库</h3>
+<ul class="why">
+<li><b>入口</b> <code>lceda-board-workbench</code>（SKILL.md ≤120 行）：只做阶段路由和"过闸机才许进下一阶段"的流程编排，正文不含具体技术规则。</li>
+<li><b>三闸机脚本</b>（固定产物，跑一次出 PASS/FAIL 退出码）：<br>
+  <code>gate_g1.py</code> 原理图 → <code>gate_g2.py</code> 布局+布线（含通道容量 + validate + conn_check + "2 轮无净进展强制停"判据）→ <code>gate_g3.py</code> 制造文件反查。</li>
+<li><b>知识库 1</b>：<code>pitfalls.md</code> 单一真相源（47 条教训，全流程共用，不再各 skill 抄一份）。</li>
+<li><b>知识库 2</b>：场景规范（电源/高速/电机…9 篇 references 按需加载）。</li>
+<li>每块板一个目录三件套 <code>work / 成果 / 状态</code>，闸机校验输出位置，放错即 FAIL。</li>
+</ul>
+</div>
+<div class="card">
+<h3>保留 / 合并 / 退役</h3>
+<table>
+<tr><th>现有</th><th>去向</th></tr>
+<tr><td>fullflow scripts 9 个 py</td><td><span class="tag t-ok">保留</span> → 升级为闸机内核</td></tr>
+<tr><td>fullflow pitfalls / api-reference</td><td><span class="tag t-ok">保留</span> → 提升为共享知识库</td></tr>
+<tr><td>mspm0-board 全文</td><td><span class="tag t-bad">合并退役</span>：checklist 并入闸机参数，速度红线并入 gate_g2</td></tr>
+<tr><td>layout-skill 的 9 篇场景 references</td><td><span class="tag t-ok">保留</span> → 知识库 2（只瘦身入口）</td></tr>
+<tr><td>layout-skill 嵌套 sch-rules</td><td><span class="tag t-warn">提级</span> → 顶级目录，修正导航；check_sch_rules.py 即 gate_g1 内核</td></tr>
+<tr><td>easyeda-cli-skill</td><td><span class="tag t-info">保留</span> 基础层，入口 skill 引用它不复制它</td></tr>
+<tr><td>easyeda-enhanced-schematic</td><td><span class="tag t-info">保留</span> 专用层</td></tr>
+</table>
+</div>
+</div>
+
+<h2>四、治理五规则（本工作区长期有效，已写入项目 MEMORY.md）</h2>
+<div class="fix">
+<ol style="padding-left:20px; margin-top:6px;">
+<li><b>闸机强制：</b>文字规则必须降维成带退出码的脚本；跑不过闸机不许进下一阶段，"我觉得好了"无效。</li>
+<li><b>单写者：</b>同一时刻只有一人（人/agent）持有写权；交接走 <code>状态/progress.json</code>，不走修正包轰炸。</li>
+<li><b>目录隔离：</b>每块板一个目录三件套 <code>work / 成果 / 状态</code>；<code>tmp</code> 只留当天现场，跨天必搬走（金数据→work，脚本→skill，其余删）。</li>
+<li><b>基线保鲜：</b>每天收尾 3 分钟更新项目 MEMORY.md 与当日状态文件——"最终状态"永远是真的。</li>
+<li><b>金数据先校验：</b>任何中间产物复用前先过逐脚/逐项校验（G1 的教训两次：12-17 拿本地计数当成果、12-19 坏布局上的 route_result 差点当成果）。</li>
+</ol>
+</div>
+
+<h2>五、落地路线（等拍板，我不先动）</h2>
+<div class="card">
+<table>
+<tr><th>阶段</th><th>动作</th><th>代价</th><th>收益</th></tr>
+<tr><td><b>① 闸机先行</b></td><td>写 <code>gate_g2.py</code>（补通道容量检查 + 串联 validate/conn_check + 无净进展判据）；给 <code>gerber_gate.py</code> 加退出码 → 三闸机齐</td><td>半天</td><td>12-19 类失败在布局阶段就被拦住，不再进布线才爆</td></tr>
+<tr><td><b>② 合并瘦身</b></td><td>mspm0-board 并入 fullflow；新建薄入口 workbench；pitfalls 提为共享；sch-rules 提级修导航</td><td>半天</td><td>真相源唯一，规则改一处生效一处</td></tr>
+<tr><td><b>③ 现场清理</b></td><td>tmp/schwork 949 文件三类分拣（金数据→work / 可复用脚本→skill / 其余清）；成果空壳目录补实或删；制板输出陈旧 <code>_最新</code> 待周工确认后清</td><td>1 小时</td><td>新会话不再踩旧现场</td></tr>
+</table>
+<p style="margin-top:8px"><b>依赖关系：</b>① 是 ②③ 的地基——没有闸机，清完还会堆回去。建议顺序 ①→②→③。</p>
+</div>
+
+<h2>六、本次已完成（不越权部分）</h2>
+<div class="card">
+<ul class="why">
+<li>✔ 本报告：<code>复盘报告/skill体系总结/index.html</code></li>
+<li>✔ 项目 MEMORY.md 已更新：修正 <code>lceda-sch-rules</code> 导航（它真实存在，在 <code>lceda-layout-skill/skills/</code> 嵌套）、MSPM0 板基线刷新到 12-19 现状、写入治理五规则</li>
+<li>✔ 12-19 已沉淀的 P-42~47 七条教训保留在 <code>fullflow/references/pitfalls.md</code>（未来共享知识库的种子）</li>
+</ul>
+</div>
+
+<div class="foot">Skill 体系总结 · 2026-12-19 16:00 · 小安 · 待周工拍板路线后动工</div>
+</div>
+</body>
+</html>

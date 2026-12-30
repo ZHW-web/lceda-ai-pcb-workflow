@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>原理图画法经验总结（2026-12-19）</title>
+<style>
+  body{font-family:"Microsoft YaHei",sans-serif;max-width:1080px;margin:24px auto;padding:0 20px;color:#222;background:#fafafa;line-height:1.65;}
+  h1{font-size:22px;border-bottom:3px solid #2c6e49;padding-bottom:8px;}
+  h2{font-size:18px;margin-top:28px;border-left:4px solid #2c6e49;padding-left:10px;}
+  h3{font-size:15px;margin-top:18px;}
+  table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px;background:#fff;}
+  th,td{border:1px solid #bbb;padding:6px 9px;text-align:left;vertical-align:top;}
+  th{background:#e8f0eb;}
+  code{background:#eee;padding:1px 5px;border-radius:3px;font-size:12.5px;}
+  .verdict{background:#e8f0eb;border:1px solid #2c6e49;padding:12px 16px;border-radius:6px;margin:14px 0;}
+  .warn{background:#fdf2e9;border:1px solid #c0622b;padding:10px 14px;border-radius:6px;margin:10px 0;}
+  .small{color:#666;font-size:12px;}
+  .kv{color:#2c6e49;font-weight:bold;}
+  li{margin:4px 0;}
+</style>
+</head>
+<body>
+
+<h1>原理图画法经验总结（MSPM0 电赛板 v2 · 2026-12-19）</h1>
+<p class="small">范围：从"新建工程"到"J4 排针修复全绿"的 S1 全过程。本文回答三件事：做了什么、用了什么技巧、为什么弄了这么久。已同步沉淀进 skill。</p>
+
+<div class="verdict">
+<b>当前状态（硬证据）：</b>
+新工程单页 12 分区框，47 器件 / 279 根直桩 wire（直传网名、零网络标签）；
+ERC 无 error，仅 5 条可解释 warn；
+逐脚网表比对 <span class="kv">284/284 全对（DIFF=0, EXTRA=0）</span>；
+J4 排针修复后整页渲染目检通过。基线 <code>pins_v4.json</code>。
+</div>
+
+<h2>一、做了什么（时间线）</h2>
+<table>
+<tr><th>步骤</th><th>动作</th><th>产物 / 证据</th></tr>
+<tr><td>S0 建工程</td><td>API 链 <code>DMT_Project.createProject</code>（beta）→ <code>createSchematic / createSchematicPage</code> → <code>DMT_Board.createBoard</code>；图幅用 <code>modifySchematicPageTitleBlock</code> 的 <code>'Size'</code> 键设 A3</td><td>工程 <code>5f913324…</code>、P1 页 <code>1eaeb50d…</code>、p01/p02/p04 三件套</td></tr>
+<tr><td>布局</td><td>单页 12 分区框（周工指定风格）+ 47 器件摆放；p08 修复反区（J2/J5 换区等 14 件）、p09 解引脚重合</td><td><code>gen_sch_layout.py</code>、回读基线 <code>pins_v3.json</code>（284 脚实测坐标）</td></tr>
+<tr><td>连线（核心）</td><td>方案迭代 v2→v7，最终定版：<b>短直桩 wire + 网名直传</b>，py 离线算好一切，js 只做无脑 create</td><td><code>gen_wires_v2.py</code> → s6_wires_00..02（279 根）</td></tr>
+<tr><td>G1 验证</td><td>ERC + 逐脚网表比对闭环</td><td><code>s8_erc.js</code> + <code>g1_compare.py</code>，284 全对</td></tr>
+<tr><td>J4 排针修复</td><td>周工手动移 J4 引发脱开串网 → region 删 40 旧桩 → 移位 (1500,440) → 按基准逐脚重建 40 桩 → 三重验证</td><td><code>q3_fix_j4.js</code>，目检 <code>j4_zoom.png</code></td></tr>
+<tr><td>治理沉淀</td><td>目录三件套、work 白名单、pitfalls P-48、本报告、skill 作业书</td><td>见第六节</td></tr>
+</table>
+
+<h2>二、核心技巧（定版，后续原理图就照这个画）</h2>
+<h3>2.1 连线唯一方案：直桩 + 网名直传</h3>
+<ul>
+<li><code>SCH_PrimitiveWire.create([[x1,y1,x2,y2]], net)</code>——网名作为参数直接写进 wire，编辑器自动在中点渲染网名。<b>不画 NetLabel</b>。</li>
+<li>同 net 的 wire 靠同名自动归并成一个网络，引脚接上任意一根同名桩即入网——不需要桩与桩物理相连。</li>
+<li>桩长规则：默认 12（=120mil）；沿出脚方向最近异网引脚距离 −5 封顶（ray_clearance）；终点出图幅就钳位收缩。</li>
+</ul>
+<h3>2.2 生成器模式：先离线仿真，后一次推送</h3>
+<ul>
+<li>py 里完成：引脚坐标配对（<b>按引脚号</b>，不按排序索引）、冲突消解、边界钳位、自检（桩数 vs 基准脚数）——全部算完才生成 js。</li>
+<li>冲突判定用精确几何四类（端点重合 / T 型 / 共线重叠 / 正交交叉），<b>eps=1.0</b>；放宽到 3 会把合法近距当冲突，永远修不完。</li>
+<li>每轮冲突<b>全量重扫</b>（几十秒，可接受）；增量互锁方案会卡死，禁用。</li>
+</ul>
+<h3>2.3 验证三件套（任何改动后必跑）</h3>
+<table>
+<tr><th>验证</th><th>方法</th><th>PASS 线</th></tr>
+<tr><td>ERC</td><td><code>sch_Drc.check</code></td><td>无 error；warn 逐条可解释</td></tr>
+<tr><td>逐脚比对</td><td><code>sch_Netlist.getNetlist()</code>（JSON 字符串需二次 parse）vs 基准网表</td><td>284/284，DIFF=0 EXTRA=0</td></tr>
+<tr><td>目检</td><td><code>getCurrentRenderedAreaImage</code> 整页截图 + PIL 裁剪放大</td><td>网名齐全、无灰桩、无压框切字</td></tr>
+</table>
+<h3>2.4 排针/多脚器件修复 SOP（P-48）</h3>
+<p>手动移动器件后 <b>wire 不会跟随引脚</b>——这是本次最大认知修正。套路：探针实测引脚坐标 → region 圈定删旧桩（避开邻件）→ 移位 → 按基准网表逐脚重建 → 三件套验证。参考实现 <code>q3_fix_j4.js</code>，一次跑完零报错。</p>
+
+<h2>三、为什么弄了这么久（根因与代价）</h2>
+<table>
+<tr><th>#</th><th>根因</th><th>代价</th><th>对策（已固化）</th></tr>
+<tr><td>1</td><td><b>命名方案走弯路</b>：NetLabel 方案（吸附污染 42 根）→ 直连方案（横穿器件并网）→ 阶梯桩（竖腿共线死结 176 冲突），第 4 版才收敛到直桩</td><td>≈3 轮全量"生成→推送→ERC"，约 1.5 小时蒸发</td><td>已定版唯一方案写入 skill，<b>不再试错</b></td></tr>
+<tr><td>2</td><td><b>冲突消解走弯路</b>：宽松 eps 判出不可修复冲突 + 增量互锁算法卡死</td><td>两轮超时重跑</td><td>eps=1.0 + 全量重扫，写进作业书 §3</td></tr>
+<tr><td>3</td><td><b>侦察不足就下结论</b>：J4 错 6 位起初当成"玄学串网"排查了 label、wire、器件三头</td><td>多耗一轮排查</td><td>遇怪事先跑探针拿实测坐标，再推理（纪律 2：一切结论靠回读）</td></tr>
+<tr><td>4</td><td><b>wire 不跟随移动</b>的认知空白</td><td>周工一动器件就串网，修了整轮</td><td>P-48 沉淀 + 修复 SOP</td></tr>
+<tr><td>5</td><td><b>上下文一长用旧思路</b>（周工早指出）</td><td>返工与重复劳动</td><td>长上下文防腐：每轮先读 progress.json + checks.log，不信会话记忆（纪律 7）</td></tr>
+</table>
+<p><b>一句话：慢在"方案试错"而不在"画得慢"。</b>定版后的一次性生成+推送+验证全流程现在只要几分钟——今天修 J4（删40+移位+重建40+三重验证）全程约 20 分钟就是证明。</p>
+
+<h2>四、坑清单（本次全部实锤，详见 pitfalls.md）</h2>
+<table>
+<tr><th>坑</th><th>现象</th><th>铁律</th></tr>
+<tr><td>NetLabel 吸附污染</td><td>标签文字宽 ~30 盖住 10 间距的邻桩，把邻脚吸并成同网（+3V3 污染 42 根）</td><td>禁用 NetLabel，网名直传</td></tr>
+<tr><td>label 悬空</td><td>标签不贴在 wire 上变 <code>$1N</code>，报 SHOWDANDLING</td><td>同上</td></tr>
+<tr><td>直连横穿器件</td><td>长导线穿过器件符号 → 16 脚并网</td><td>只用短桩，不拉长线</td></tr>
+<tr><td>弯折桩死结</td><td>竖排同向弯折腿共线重叠，176 冲突修不完</td><td>放弃弯折，纯直桩</td></tr>
+<tr><td>wire 不跟随移动</td><td>移器件后桩脱开、引脚压到邻网桩上串网</td><td>移器件必走 P-48 重建 SOP</td></tr>
+<tr><td>getAll 返回 0</td><td>原理图 <code>sch_PrimitiveWire.getAll()</code> 恒 0</td><td>查 wire 一律 region 查询（三参数缺一不可）</td></tr>
+<tr><td>页外元素删不掉</td><td>region 查不到页外对象；<code>delete</code> 返回 true 是<b>假成功</b></td><td>ERC 报 OBJECTOUTSIDESHEET 即页外垃圾，留待磁盘级清理</td></tr>
+<tr><td>NC 脚过滤</td><td>基准 NC 脚 net 是<b>空串</b>不是 <code>__NC__</code></td><td>过滤条件写 <code>ref[k]</code> 非空</td></tr>
+<tr><td>改图幅</td><td><code>'Page Size'</code> 键无效</td><td>用 <code>'Size'</code> 键</td></tr>
+</table>
+
+<h2>五、skill 优化结果（后续直接用）</h2>
+<table>
+<tr><th>文件</th><th>内容</th><th>状态</th></tr>
+<tr><td><code>lceda-pcb-fullflow/references/s1-wiring-playbook.md</code> <b>（新建）</b></td><td>S1 连线标准作业书：直桩方案 / 生成器模式 / 排针修复 SOP / 验证三件套 / 坑速查 / 迭代成本纪律</td><td>✅ 已建</td></tr>
+<tr><td><code>lceda-pcb-fullflow/SKILL.md</code></td><td>S1 行挂钩作业书：连线操作强制遵守 s1-wiring-playbook.md</td><td>✅ 已挂钩</td></tr>
+<tr><td><code>references/pitfalls.md</code></td><td>新增 P-48（wire 不跟随 + 页外元素 + NC 空串三陷阱）</td><td>✅ P-01~48</td></tr>
+<tr><td><code>references/schematic-style.md</code></td><td>单页分区框风格铁律（此前已定版）</td><td>✅ 保持</td></tr>
+</table>
+<p><b>后续画任何板子的原理图：读 SKILL.md → S1 会自动要求先读 schematic-style.md（怎么摆）+ s1-wiring-playbook.md（怎么连），照做即可，不需要重新试方案。</b></p>
+
+<h2>六、下一步</h2>
+<ul>
+<li>S1 收口确认（本报告即收口材料）</li>
+<li>S2 PCB 桥接 → S3/S4 布局布线（按 placement-guide.md 五步法 + escape routing 先行）</li>
+<li>遗留待清：4 根页外垃圾 wire（CC1/CC2/FB/SW，API 删不掉，磁盘级清理，不影响网表）</li>
+</ul>
+
+</body>
+</html>

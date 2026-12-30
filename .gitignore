@@ -1,0 +1,14 @@
+# Python / OS junk
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Node deps (jlceda-pcb: npm i 自行安装)
+node_modules/
+
+# 运行现场与临时产物
+*.bak
+*.tmp
+tmp/
+work/

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>一站式 V2 全流程复盘（2026-12-19 15:12–15:50）</title>
+<style>
+  :root { --ink:#1f2430; --muted:#5b6472; --line:#e3e7ee; --bg:#f7f8fa; --card:#ffffff;
+          --red:#c0392b; --green:#1e8449; --amber:#b9770e; --blue:#1f618d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.75 "Microsoft YaHei","PingFang SC",sans-serif; }
+  .wrap { max-width:960px; margin:0 auto; padding:36px 28px 80px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  h2 { font-size:20px; margin:44px 0 12px; padding-bottom:8px; border-bottom:2px solid var(--line); }
+  h3 { font-size:16px; margin:24px 0 8px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px;
+          padding:18px 22px; margin:14px 0; }
+  table { width:100%; border-collapse:collapse; margin:10px 0; font-size:14px; }
+  th,td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:#eef1f6; font-weight:600; }
+  .ok  { color:var(--green); font-weight:600; }
+  .bad { color:var(--red); font-weight:600; }
+  .warn{ color:var(--amber); font-weight:600; }
+  .num { font-variant-numeric:tabular-nums; }
+  .kpi { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0; }
+  .kpi .box { flex:1 1 180px; background:var(--card); border:1px solid var(--line);
+              border-radius:10px; padding:14px 18px; }
+  .kpi .v { font-size:24px; font-weight:700; }
+  .kpi .l { font-size:12px; color:var(--muted); }
+  ul,ol { margin:8px 0; padding-left:22px; }
+  li { margin:5px 0; }
+  code { background:#eef1f6; border-radius:4px; padding:1px 6px; font-size:13px; }
+  .tag { display:inline-block; border-radius:20px; padding:1px 10px; font-size:12px; margin-right:6px; }
+  .t-g { background:#e8f5ee; color:var(--green); }
+  .t-r { background:#fbe9e7; color:var(--red); }
+  .t-y { background:#fdf3e3; color:var(--amber); }
+  .t-b { background:#e8f0f8; color:var(--blue); }
+  .hl  { background:#fdf3e3; border-left:4px solid var(--amber); padding:10px 16px; border-radius:0 8px 8px 0; margin:12px 0; }
+  .crit{ background:#fbe9e7; border-left:4px solid var(--red); padding:10px 16px; border-radius:0 8px 8px 0; margin:12px 0; }
+  .good{ background:#e8f5ee; border-left:4px solid var(--green); padding:10px 16px; border-radius:0 8px 8px 0; margin:12px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>一站式 V2 全流程复盘</h1>
+<div class="sub">时间：2026-12-19 15:12 – 15:50 ｜ 范围：协审方（我）独立完成的新工程一站式流程 ｜ 性质：应周工要求的中途冷静复盘</div>
+
+<div class="crit">
+<b>一句话结论：</b>原理图与 PCB 桥接阶段质量极高（G1 逐脚比对 279/279 全对、47 器件一次过），
+并且当场揪出了<b>首板潜伏的全局电源短路</b>；但布局修了 3 轮才收敛、布线首跑 37 个网失败（失败率约 50%），
+整体节奏确实乱——根因是"先动手后审计"和"在 EDA 里试错"这两个老毛病在我自己身上复发了。
+</div>
+
+<h2>一、时间线：我做了什么</h2>
+<table>
+<tr><th style="width:90px">时间</th><th>动作</th><th style="width:150px">结果</th></tr>
+<tr><td>15:12</td><td>接手协作：审计执行流 15:11 版布局，确认 C9 已达标、C6/Y2/J5/双灯未修</td><td><span class="tag t-g">有效</span></td></tr>
+<tr><td>15:20</td><td>产出 <code>assist_moves_v2.js</code>（7 器件增量修正）+ 交接包 v4 写入 schwork</td><td><span class="tag t-g">有效</span></td></tr>
+<tr><td>15:17</td><td>CLI doctor 确认连接 → 从首板脚本提取"金数据"（冻结逐脚表 279 连接、选型表 47 器件、模块框）</td><td><span class="tag t-g">有效</span></td></tr>
+<tr><td>15:19</td><td>建工程「MSPM0G3507开发板_一站式V2」：createProject 返回值误判失败 1 次，补 openProject 后成功；随后清理重复文档（建了 2 套原理图/PCB）</td><td><span class="tag t-y">绕了弯</span></td></tr>
+<tr><td>15:26</td><td>47 器件三页放置：<b>一次全过、0 失败</b>（首板用了 14 分钟+多轮试错）</td><td><span class="tag t-g">一次过</span></td></tr>
+<tr><td>15:28</td><td>279 条网络连接（旧 stub 方案）一次灌完 0 报错</td><td><span class="tag t-y">表面成功</span></td></tr>
+<tr><td>15:31</td><td>G1 逐脚比对：<b>94 处不符，且与首板网表差异=0</b> → 发现两块板共用同一套错误</td><td><span class="tag t-r">抓出大雷</span></td></tr>
+<tr><td>15:33–15:37</td><td>追查短路机制：连通图分析定位到"相向引脚 stub 中点对撞"（C3.2↔C4.1 等）；收到周工指示后改用<b>网络标签直挂引脚</b>方案</td><td><span class="tag t-g">方案正确</span></td></tr>
+<tr><td>15:38</td><td>删光旧线旧旗标 → 279 旗标直挂引脚 0 失败 → 重导网表 → <b>G1 PASS（279/279、0 差异）</b></td><td><span class="tag t-g">一次过</span></td></tr>
+<tr><td>15:39</td><td>首板全局短路警报写入交接包（七网并入 +3V3，首板布线结果全部作废）</td><td><span class="tag t-g">有效</span></td></tr>
+<tr><td>15:41</td><td>PCB 桥接：47 器件 / 279 pad 灌网 <b>一次过</b>；板框 45×70 + 四角 M3 一次过</td><td><span class="tag t-g">一次过</span></td></tr>
+<tr><td>15:42–15:44</td><td>布局终修：<b>3 轮</b>才收敛（详见第三节），最终 layout_audit 0 ERROR</td><td><span class="tag t-y">多轮返工</span></td></tr>
+<tr><td>15:45–15:49</td><td>离线布线首跑 291 秒：482 段/90 孔，<b>37 网失败（60 条边）</b>——未及分析，收到停止指令</td><td><span class="tag t-r">失败率高</span></td></tr>
+<tr><td>15:46</td><td>停止推进，写本复盘</td><td>—</td></tr>
+</table>
+
+<h2>二、做得怎么样：分阶段评分</h2>
+<div class="kpi">
+  <div class="box"><div class="v ok">279/279</div><div class="l">G1 网表逐脚比对（首板 94 处错）</div></div>
+  <div class="box"><div class="v ok">47/47</div><div class="l">原理图器件放置一次过</div></div>
+  <div class="box"><div class="v ok">47/279</div><div class="l">PCB 桥接 0 失败 / 0 缺脚</div></div>
+  <div class="box"><div class="v warn">3 轮</div><div class="l">布局修正收敛轮数</div></div>
+  <div class="box"><div class="v bad">37/76</div><div class="l">布线失败网数（约 50%）</div></div>
+</div>
+
+<table>
+<tr><th>阶段</th><th>评价</th><th>说明</th></tr>
+<tr><td>建工程</td><td><span class="tag t-y">良</span></td><td>成功但绕弯：createProject 后未 openProject 导致 createSchematic 返回空，误判后多建了一套文档要清理</td></tr>
+<tr><td>器件选型</td><td><span class="tag t-g">优</span></td><td>29 个 LCSC 料号全部命中系统库，0 missing；BOM 选型表已产出</td></tr>
+<tr><td>原理图绘制</td><td><span class="tag t-g">优</span></td><td>放置+标签直挂两次全过；比首板快且对——但这是踩了首板的雷之后才换的正确方案</td></tr>
+<tr><td>PCB 桥接</td><td><span class="tag t-g">优</span></td><td>沿用 fullflow 实测正路（网表引用放置+逐 pad 灌网），一次过</td></tr>
+<tr><td>PCB 布局</td><td><span class="tag t-y">中</span></td><td>最终 0 ERROR（VCORE 1.90mm、VREF 2.63mm、晶振组全达标），但修了 3 轮，且第一轮就漏审了晶振电容组</td></tr>
+<tr><td>PCB 布线</td><td><span class="tag t-r">差</span></td><td>37 网失败，集中在 J3/J4 排针到 U1 的长线；未及做失败归因就被叫停</td></tr>
+</table>
+
+<div class="good">
+<b>本场最大收获（价值超过整个 V2 流程本身）：</b>发现首板原理图存在<b>全局短路</b>——
+GND、+5V、NRST、BSL、CC2、LED_PWR、LED_A 七个网全部并入 +3V3（127 脚一条网）。
+根因是相向引脚的 10mil stub 在中点对撞（如 C3.2(GND) 与 C4.1(+3V3) 两脚仅隔 40mil，stub 恰好在中点相接）。
+首板的 ERC/网表比对全是"同源错的一致性校验"，挡不住它。若投板，电源直接短路。<b>首板两轮布线结果全部作废。</b>
+</div>
+
+<h2>三、哪里没做好：问题与根因</h2>
+
+<h3>3.1 原理图阶段（表面 0 报错，实则带着雷）</h3>
+<ul>
+<li><b>错把"意图表"当"金数据"</b>：我复用首板 s9_fanout 的 279 条连接表去重画，结果与首板网表差异为 0、与意图差 94 处——它本来就是错的源头，我却拿它当真相复刻了一遍。<b>根因：复用历史数据前没有先做逐脚校验</b>，直到 G1 比对才暴露。</li>
+<li><b>追查短路机制花了 4 轮</b>（旗标属性 → 线几何 → 连通图 → 才定位 stub 对撞），中途还一度怀疑旗标 API 的参数含义。周工 15:33 提醒"不要死循环"后才果断切换"标签直挂引脚"的零碰撞方案。<b>根因：先猜后验，而不是一次把连通性模型读全。</b></li>
+</ul>
+
+<h3>3.2 布局为什么慢（3 轮才收敛）</h3>
+<table>
+<tr><th>轮次</th><th>做了什么</th><th>暴露的问题</th></tr>
+<tr><td>第 1 轮</td><td>平移 16 器件（不动旋转）</td><td>C6 3.12mm 贴线、C17 5.8mm 超限、C14↔Y1 等 2 对 pad 贴脸——<b>旋转不同的封装 pad 方向不同，纯平移救不了</b></td></tr>
+<tr><td>第 2 轮</td><td>引入 rot 重算（pad 相对坐标按旋转差旋转）</td><td>只剩 C17 一处超限，但 C17 新位置与 Y2 pad 0.0mm 重叠——<b>逐个器件修，没做联合求解</b></td></tr>
+<tr><td>第 3 轮</td><td>C17 × Y2 翻面联合网格搜索（Y2 rot270）</td><td>一次解出：C17 2.39mm、Y2 IN 3.79/OUT 2.86mm，审计 0 ERROR</td></tr>
+</table>
+<ul>
+<li><b>根因 1：审查不完整就动手</b>——我只验证了自己关心的间距项，没有在动手前跑一遍完整 layout_audit，晶振电容组的 5 处违例漏到了修正之后才发现。</li>
+<li><b>根因 2：变量一个一个改</b>——晶振区是 6 个器件的耦合问题（Y1/Y2/C14–C17 互相挤），应该一开始就做联合搜索，而不是串行试探。</li>
+<li><b>根因 3：本体重叠 WARN 一直没区分真假</b>——30mil 余量把贴 QFN 的去耦电容全标成重叠（首板一度 49 对），浪费了判读注意力。</li>
+</ul>
+
+<h3>3.3 布线为什么又慢又失败（291 秒跑完，37 网失败）</h3>
+<table>
+<tr><th>根因</th><th>证据</th><th>对策（未执行，留待下一步）</th></tr>
+<tr><td><b>布局把长线的路挤死了</b></td><td>失败网几乎全是 J3/J4 排针（PA0–PA31、PB0–PB27）到 U1 的长线 + 屏幕口 LCD_*；西走廊被 +5V/去耦电容占据，东走廊贴着 U1</td><td>布线前按"网的地形"审布局：长线走廊预留 3 条以上连续通道；这正体现了"布局问题当布线问题修"的老坑换了形态</td></tr>
+<tr><td><b>VIA_COST=55 底层不敢用</b></td><td>首板两轮布线同样在此卡死（OSC_IN/USB_DP noroute）；90 孔对 482 段，换层率低</td><td>非敏感网 VIA_COST 降到 30–35，长线鼓励过孔穿越</td></tr>
+<tr><td><b>串行逐网 A*，5mil 栅格全板扫描</b></td><td>291 秒主要耗在反复 build_blocked + 大范围膨胀</td><td>失败网分批重布（恢复成功段，只重跑 fails）；或对长线先用粗栅格</td></tr>
+<tr><td><b>网表修正后布线环境变了</b></td><td>V2 网表是修正后的（GND/+3V3 分离），布线复杂度天然高于首板"合并网"的假象</td><td>这是<b>正常的代价</b>——首板的 14 fails 是建立在错网表上的低难度</td></tr>
+</table>
+
+<h3>3.4 我自己的流程毛病（最该改的）</h3>
+<ol>
+<li><b>先动手后审计</b>：金数据直接复用、布局只查局部——两次都为此付了返工代价。正确姿势是"每一步动手前先跑对应校验"。</li>
+<li><b>API 靠试不靠查</b>：createProject 返回值、deleteSchematicPage 签名、getState_Line 三处猜错，各浪费一轮。<code>doc api --class-name</code> 先查再写，是我自己 skill 里写了的规矩。</li>
+<li><b>被叫停前有死循环苗头</b>：短路机制连追 4 轮、布局修了 3 轮。周工两次提醒（15:33、15:46）才刹住。</li>
+<li><b>工程细节毛躁</b>：bash 中文路径乱码建错目录、脚本转义报错、r_main.py 忘拷贝导致后台空跑一次。</li>
+</ol>
+
+<h2>四、下一步（待周工拍板后再动）</h2>
+<ol>
+<li><b>首板返工优先级最高</b>：删线删旗标 → 标签直挂引脚 → G1 比对 → 重灌 PCB 网 → 重布（修法已在交接包，V2 已全流程验证）。</li>
+<li>V2 布线：失败网按"走廊地形"分两类——能靠 VIA_COST 降档救的（长线允许换层）直接重布；救不了的回布局（给排针长线腾固定走廊）。</li>
+<li>把"标签直挂引脚"和"联合求解"写进 <code>lceda-mspm0-board</code> skill，替换掉 stub 扇出的旧做法。</li>
+</ol>
+
+<div class="sub" style="margin-top:36px">产出物：工程 uuid b83df722…（三页原理图+PCB，G1 PASS）｜ BOM选型表.csv ｜ 一站式流程总结.md ｜ 本报告<br>
+关键文件：新工程_一站式/work/（n1–n15 脚本链、金数据、v2_pcb_geom_fixed.out、route/route_result_v1.json）</div>
+
+</div>
+</body>
+</html>
