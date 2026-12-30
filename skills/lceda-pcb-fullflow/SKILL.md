@@ -20,7 +20,7 @@ description: >-
 > 配套阅读（按需）：
 > - `references/technical-manual.md` —— **完整详细技术手册**（数据流、每个阶段的操作、参数、代码、实证输出）。
 > - `references/eda-api-reference.md` —— 实测可用的 `eda.*` API 签名与行为（避免重新探测）。
-> - `references/pitfalls.md` —— 踩坑清单（症状 → 根因 → 修复 → 证据；P-01~P-58）。
+> - `references/pitfalls.md` —— 踩坑清单（症状 → 根因 → 修复 → 证据；P-01~P-59）。
 > - `references/silk-placement-guide.md` —— **丝印避让/标注专册**（真实丝印识别、边界量法、锚点墨迹公式、位置模板、目检清单；v1.1 新增）。
 > - `scripts/` —— 直接可复用的布线/校验/推送/几何修改脚本；新增 `scripts/silk/`、`scripts/widen/`、`scripts/export/`。
 

@@ -1,6 +1,6 @@
 # lceda-ai-pcb-workflow
 
-**一句话需求 → 能上板的 PCB。** 用 AI Agent 驱动 **嘉立创EDA专业版（lceda-pro / EasyEDA Pro）** 完成 PCB 全流程的实操技能包 + 58 条踩坑库 + 复盘文档。
+**一句话需求 → 能上板的 PCB。** 用 AI Agent 驱动 **嘉立创EDA专业版（lceda-pro / EasyEDA Pro）** 完成 PCB 全流程的实操技能包 + 59 条踩坑库 + 复盘文档。
 
 > 实测可复现：原理图 → 桥接 → 布局 → 自研 A* 布线 → 回写 → 铺铜 → DRC/飞线闭环 → 电源加粗 → 丝印 → 机械孔/圆角 → Gerber/BOM/坐标导出。
 > 已上板的 5 块板（4 层双电机驱动板 / STM32F103 双层板 / 粮仓 F407 拓展板 / 视觉障碍板 / 智能门锁板）全部做到 **DRC 空数组、飞线 0**；另有 1 块 MSPM0 板作为失败复盘留档。
@@ -43,7 +43,7 @@ which lceda-pro        # Windows: where lceda-pro
 │       ├── skill体系总结/
 │       └── 2026-12-19-一站式V2复盘/
 └── skills/
-    ├── lceda-pcb-fullflow/          ← 主力：全流程实操 + 58 条踩坑真相源 + 布线器/丝印/加粗/导出脚本
+    ├── lceda-pcb-fullflow/          ← 主力：全流程实操 + 59 条踩坑真相源 + 布线器/丝印/加粗/导出脚本
     ├── lceda-mspm0-board/           ← MSPM0 板速度版全流程 + gerber_audit.py
     ├── easyeda-cli-skill/           ← lceda-pro CLI 基础（检测/文档查询/Source API）
     ├── easyeda-enhanced-schematic-skill/ ← 原理图网表 fanout
@@ -57,7 +57,7 @@ which lceda-pro        # Windows: where lceda-pro
 | 看 AI 到底怎么把板子画出来的 | `docs/01-操作说明-小安如何画原理图和PCB.md` |
 | 接手一块新板，照流程做 | `skills/lceda-pcb-fullflow/SKILL.md`（阶段门禁 S0~S7） |
 | 写 `eda.*` JS 脚本 | `skills/lceda-pcb-fullflow/references/eda-api-reference.md` |
-| 踩坑了 / 想知道哪些坑会杀伤 | `skills/lceda-pcb-fullflow/references/pitfalls.md`（P-01~P-58） |
+| 踩坑了 / 想知道哪些坑会杀伤 | `skills/lceda-pcb-fullflow/references/pitfalls.md`（P-01~P-59） |
 | 画原理图（风格/连线 SOP） | `schematic-style.md` + `s1-wiring-playbook.md` 同在 `references/` |
 | 摆元器件 | `references/placement-guide.md` |
 | 布线/逃逸/地策略 | `references/layout-routing-guide.md` |
