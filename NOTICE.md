@@ -7,10 +7,9 @@
 - 许可：MIT（保留原署名与上游版本号 1.1.36）
 - 说明：嘉立创EDA专业版 API 参考派生内容。
 
-## 2. `skills/lceda-layout-skill/`
-- 来源：[staystrongluo-eng/lceda-layout-skill](https://github.com/staystrongluo-eng/lceda-layout-skill) v0.5.4
-- 许可：上游仓库未声明许可证（默认保留所有权利），版权归原作者 `staystrongluo-eng` 所有
-- 说明：作为参考资料收录。**不在本仓库 MIT 许可范围内**；如需复用请以原仓库及其许可为准。
+## 2. 外部参考项目（不随本仓库分发）
+- 项目：[staystrongluo-eng/lceda-layout-skill](https://github.com/staystrongluo-eng/lceda-layout-skill)
+- 说明：规则红线库（线宽/间距/DFM/审板）仅以链接形式引用，仓库内不包含其文件；如需使用请前往原仓库并遵守其许可。
 
 ## 3. 其余内容
 `skills/` 下除上述两项外的所有 skill（`lceda-pcb-fullflow`、`lceda-mspm0-board`、`easyeda-cli-skill`、`easyeda-enhanced-schematic-skill`）、`docs/` 下的操作说明与复盘报告，均为仓库作者原创，按根目录 MIT LICENSE 授权。

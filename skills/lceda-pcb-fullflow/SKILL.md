@@ -8,7 +8,7 @@ description: >-
   顶层丝印标注与避让 → M3 安装孔 / 禁布区 / R2 圆角板框 → Gerber/BOM/坐标导出与核验。
   触发词：嘉立创EDA画板、lceda-pro、原理图布局、PCB 绘制、4 层板布线、API 回写走线、铺铜重建、
   电源线加粗、丝印标注、丝印压字、安装孔、圆角板框、Gerber 导出、PCB 全流程复盘。
-  配套：规则红线见 lceda-layout-skill，CLI 基础见 easyeda-cli，原理图视觉规范见 lceda-sch-rules。
+  配套：规则红线参考外部项目 staystrongluo-eng/lceda-layout-skill（不随本仓库分发），CLI 基础见 easyeda-cli，原理图视觉规范见 lceda-sch-rules。
 ---
 
 # 嘉立创EDA 原理图→PCB 全链路实操 Skill（v1.1）
@@ -186,7 +186,7 @@ lceda-pro invoke --session $SID --code-file "$W/t_final.js" --timeout 180000
 | 电源线加粗后 DRC 爆 Clearance | `scripts/widen/adapt_widen.py` + pitfalls P-54 + API 参考 §10 |
 | 导出 Gerber/BOM/坐标 | `scripts/export/export_manufacture.js` + `decode_exports.py` + API 参考 §6 |
 | 看本样本的坐标、网络、命令与输出 | `cases/dual-motor-devboard/case-notes.md` |
-| 规则红线（线宽/间距/DFM/审板） | 项目级 `lceda-layout-skill`（互补，不重复） |
+| 规则红线（线宽/间距/DFM/审板） | 外部参考：staystrongluo-eng/lceda-layout-skill（不随本仓库分发） |
 
 > 维护约定：每次新的板子/新的 API 实测结论，先更新 `references/pitfalls.md` 与 `eda-api-reference.md`，再同步 `SKILL.md` 的速查表。
 > v1.1（2026-12-25）：新增 `silk-placement-guide.md`、`scripts/silk/`、`scripts/widen/`、`scripts/export/`；pitfalls 增补 P-51~P-58（样本② STM32F103prj1 板）。

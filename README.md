@@ -26,7 +26,8 @@ which lceda-pro        # Windows: where lceda-pro
 ```
 
 > Windows 用户用 PowerShell：`Copy-Item -Recurse skills\* $env:USERPROFILE\.workbuddy\skills\`。
-> 最常用的两个入口：`lceda-pcb-fullflow`（全流程 + 踩坑库）与 `lceda-layout-skill`（规则红线库）；其余 4 个按需加载。
+> 主入口：`lceda-pcb-fullflow`（全流程 + 踩坑库）；其余 4 个按需加载。
+> 规则红线库（线宽/间距/DFM/审板）可参考外部项目 [staystrongluo-eng/lceda-layout-skill](https://github.com/staystrongluo-eng/lceda-layout-skill)，不随本仓库分发。
 
 ## 仓库结构
 
@@ -43,7 +44,6 @@ which lceda-pro        # Windows: where lceda-pro
 │       └── 2026-12-19-一站式V2复盘/
 └── skills/
     ├── lceda-pcb-fullflow/          ← 主力：全流程实操 + 58 条踩坑真相源 + 布线器/丝印/加粗/导出脚本
-    ├── lceda-layout-skill/          ← 规则红线库（线宽/间距/DFM/审板 + 内嵌原理图 G1 闸机脚本）
     ├── lceda-mspm0-board/           ← MSPM0 板速度版全流程 + gerber_audit.py
     ├── easyeda-cli-skill/           ← lceda-pro CLI 基础（检测/文档查询/Source API）
     ├── easyeda-enhanced-schematic-skill/ ← 原理图网表 fanout
@@ -90,4 +90,5 @@ which lceda-pro        # Windows: where lceda-pro
 第三方内容单独划分，详见 [NOTICE.md](NOTICE.md)：
 
 - `skills/jlceda-pcb/`：派生自 [easyeda/easyeda-api-skill](https://github.com/easyeda/easyeda-api-skill)（MIT），保留其署名与上游版本号 1.1.36。
-- `skills/lceda-layout-skill/`：收录自 [staystrongluo-eng/lceda-layout-skill](https://github.com/staystrongluo-eng/lceda-layout-skill) v0.5.4；上游未声明许可证，版权归原作者所有，**不在本仓库 MIT 范围内**。
+
+规则红线库不在本仓库内：如需参考线宽/间距/DFM 审板规则，请直接看 [staystrongluo-eng/lceda-layout-skill](https://github.com/staystrongluo-eng/lceda-layout-skill)。

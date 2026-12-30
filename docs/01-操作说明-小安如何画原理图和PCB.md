@@ -278,6 +278,6 @@ const p = await eda.pcb_ManufactureData.getPickAndPlaceFile('Pick_Place', 'xlsx'
 | 布局布线量化规则 | `skills/lceda-pcb-fullflow/references/layout-routing-guide.md` |
 | 丝印避让专册 | `skills/lceda-pcb-fullflow/references/silk-placement-guide.md` |
 | 脚本（布线器/校验/推送/加粗/丝印/导出） | `skills/lceda-pcb-fullflow/scripts/` |
-| 规则红线库 | `skills/lceda-layout-skill/` |
+| 规则红线库（外部参考，不随本仓库分发） | [staystrongluo-eng/lceda-layout-skill](https://github.com/staystrongluo-eng/lceda-layout-skill) |
 | 完整 API 参考（127 类） | `skills/jlceda-pcb/` |
 | 复盘报告（HTML） | `docs/reviews/` |
